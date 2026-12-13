@@ -1,0 +1,1 @@
+import{hu as e,vu as t}from"./index-CAcQ0cLm.js";var n=t(e(),1);function r(e=!0){let t=(0,n.useRef)(!1);return(0,n.useEffect)(()=>{e&&(t.current=!0)},[e]),t.current}export{r as t};

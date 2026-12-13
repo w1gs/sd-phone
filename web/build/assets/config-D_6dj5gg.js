@@ -1,0 +1,1 @@
+import{oo as e,ql as t}from"./index-CAcQ0cLm.js";var n=null;async function r(){return n||(t?(n={people:(await e(`sd-phone:maps:config`))?.people!==!1},n):(n={people:!0},n))}export{r as t};

@@ -200,6 +200,10 @@ return {
         { item = 'phone_slate_fold_leather_brown', color = 'leather_brown', look = 'slate', fold = true, label = 'Foldable Brown Leather Slate Phone' },
         { item = 'phone_slate_fold_leather_black', color = 'leather_black', look = 'slate', fold = true, label = 'Foldable Black Leather Slate Phone' },
         { item = 'phone_slate_fold_leather_tan',   color = 'leather_tan',   look = 'slate', fold = true, label = 'Foldable Tan Leather Slate Phone' },
+        -- Vanguard: legacy carry-over. Characters made under lb-phone hold a plain 'phone' item;
+        -- without this entry their phone is a dead item. Listed last so colour variants win.
+        -- Keep in sync with [ox]/ox_inventory/data/items.lua. Drop once no 'phone' items remain.
+        { item = 'phone',        color = 'black'  },
     },
 
     -- ESX only. ESX keeps its item catalogue in the `items` database table and
@@ -277,7 +281,7 @@ return {
 
     -- Default keybind to open / close the phone. Players can rebind
     -- via FiveM's keybinding menu (Settings → Key Bindings → FiveM).
-    Keybind  = 'F1',
+    Keybind  = 'F2',
 
     -- Hide the phone while the player is dead, swimming, in water,
     -- or carrying a two-handed weapon. The phone is still openable
@@ -311,7 +315,7 @@ return {
     -- opens after that. Off by default so an untouched install goes straight to
     -- the lockscreen; set true to turn it on. Players who pick No Motion in
     -- Accessibility never see it either way.
-    BootScreen = false,
+    BootScreen = true,
 
     -- Foldable phone. The body carries a hinge and unfolds sideways to twice the width, and the
     -- interface uses the room rather than scaling up: two home-screen pages side by side, the
@@ -345,14 +349,17 @@ return {
     -- sd_phone_<colour> model everyone held before - no hinge, no extra thickness, and
     -- FoldPropOffset below is ignored. Unfolding still swaps in the open fold model unless
     -- FoldPlainOpenProp is on as well.
-    FoldPlainShutProp = false,
+    -- Vanguard: sd-phone-props streams only the plain sd_phone_<colour> models. Leaving these
+    -- false asks for sd_phone_fold_<colour>, which is not on disk, and the hand stays empty
+    -- whenever that fallback model fails to cache.
+    FoldPlainShutProp = true,
 
     -- Keep the original phone in hand while the foldable is UNFOLDED. Off by default, so pressing
     -- the hinge swaps in the open fold model. Set true and the prop stays the plain
     -- sd_phone_<colour> model when the phone is unfolded - the screen still opens wide, the held
     -- phone just does not change - and FoldOpenPropOffset below is ignored. With both this and
     -- FoldPlainShutProp on, the fold models are never used at all.
-    FoldPlainOpenProp = false,
+    FoldPlainOpenProp = true,
 
     -- Where the SHUT foldable sits in the hand, added on top of PropOffset. The hinge makes this
     -- body 16.5mm thick against the plain phone's 13.5mm, and the extra sits on the palm side,
@@ -425,10 +432,12 @@ return {
     -- Without them the Cloudflare relay stays off and the server says so at boot. MonthlyCapGB = 0
     -- relays without a cap, at your own risk of a bill. `sdphone:turn` in the server console shows
     -- the usage. With the cap on, logins last at most 2 hours whatever TtlSeconds says.
+    -- Vanguard: turn tokens are already set; analytics convars are not. The default cap
+    -- fails closed and would stop the relay. 0 keeps it on, uncapped, as before 1.1.4.
     Turn = {
         Provider     = 'cloudflare',   -- 'cloudflare' | 'none' (STUN only)
         TtlSeconds   = 86400,          -- lifetime of each player's relay login
-        MonthlyCapGB = 990,            -- stop relaying at this many GB in 31 days; 0 = no cap
+        MonthlyCapGB = 0,              -- 0 = no cap. Set 990 only after sd_cf_account_id + sd_cf_analytics_token exist.
     },
 
     -- Public STUN servers, always used: they let two players find each other to connect directly.
@@ -516,8 +525,8 @@ return {
     Looks = {
         Enabled = true,    -- false: everyone holds the models named above and the store has no Phone tab
         Designs = { classic = true, slate = true },   -- false: phones of that design are shown as the other one
-        Trims   = true,    -- false: no trims
-        Logos   = true,    -- false: no logo choice; a design shows the first logo it lists (sd, ifruit, generic)
+        Trims   = false,    -- false: no trims
+        Logos   = false,    -- false: no logo choice; a design shows the first logo it lists (sd, ifruit, generic)
         Models = {
             classic = { sd = 'sd_phone', ifruit = 'sd_ifruit', generic = 'sd_generic' },
             slate   = { sd = 'sd_slate', ifruit = 'sd_ifruit_slate', generic = 'sd_generic_slate' },
@@ -571,6 +580,8 @@ return {
     -- the full-screen UI.
     PropScreen = {
         Enabled = false,
+        -- [VANGUARD] The per-colour sd_phone_dui_<colour> meshes are not in the prop pack.
+        -- Turning this on uses the plain sd_phone_dui model.
 
         Model       = 'sd_phone_dui',    -- prop held while the UI is on its screen (any frame colour)
         TextureDict = 'sd_phone_dui',    -- standalone .ytd with the screen texture (default: same as Model)

@@ -31,15 +31,30 @@ local function detectSystem()
     return nil
 end
 
----@type string|nil Active housing system's resource name, resolved at load (nil = none).
+---@type string|nil Active housing system's resource name (nil = none resolved yet).
 local ACTIVE = detectSystem()
 
+---Re-run detection until a system answers. A one-shot probe at load is not enough: this bridge
+---can start before the housing resource does (on a category-ordered server, `[ui]` is ensured
+---ahead of `[standalone]`), and a nil resolved then would stick for the whole uptime and leave the
+---Homes app permanently empty. Cheap - once something is found this is a single truthy test.
+---@return string|nil name active system's resource name
+local function ensureActive()
+    if ACTIVE then return ACTIVE end
+    ACTIVE = detectSystem()
+    return ACTIVE
+end
+
 ---Re-runs detection one tick after a listed housing resource starts while none is active yet.
+---The lazy probe above still covers a call that arrives before this tick.
 ---@param name string resource that started
 AddEventHandler('onResourceStart', function(name)
     if ACTIVE or not lib.table.contains(H.Resources or {}, name) then return end
 
-    SetTimeout(0, function() ACTIVE = detectSystem() end)
+    SetTimeout(0, function()
+        if ACTIVE then return end
+        ACTIVE = detectSystem()
+    end)
 end)
 
 ---Parameterised query; returns nil on error or a non-table result.
@@ -182,19 +197,23 @@ local function resolveCids(list)
 end
 
 ---Build a normalised Home with safe defaults, matching the React `Home` shape (id, address,
----type, area, value, status, coords?, locked?). The id is stringified.
+---type, area, value, status, coords?, locked?, rentDays?, rentBalance?). The id is stringified.
+---`rentDays`/`rentBalance` are optional and stay nil for every system without a rent concept;
+---the Homes app falls back to its plain Owned pill when they are absent.
 ---@param o table raw field bag from an adapter
 ---@return table home normalised property record
 local function home(o)
     return {
-        id      = tostring(o.id or o.address or ''),
-        address = o.address or 'Property',
-        type    = o.type or 'Property',
-        area    = o.area or '',
-        value   = num(o.value),
-        status  = o.status == 'rented' and 'rented' or 'owned',
-        coords  = o.coords or nil,
-        locked  = o.locked,
+        id          = tostring(o.id or o.address or ''),
+        address     = o.address or 'Property',
+        type        = o.type or 'Property',
+        area        = o.area or '',
+        value       = num(o.value),
+        status      = o.status == 'rented' and 'rented' or 'owned',
+        coords      = o.coords or nil,
+        locked      = o.locked,
+        rentDays    = o.rentDays,
+        rentBalance = o.rentBalance,
     }
 end
 
@@ -214,39 +233,73 @@ local function clientExec(src, action, ...)
 end
 
 -- Per-system adapters, keyed by resource name: (source, id) -> Home[]. Sources per system:
---   ps-housing   DB `properties` (owner_citizenid, street, region, apartment, price, door_data) - open source
+--   ps-housing   DB `properties` (owner_citizenid, street, region, apartment, price, door_data, rent_balance) - open source
 --   qs-housing   DB `player_houses` joined to `houselocations` (owner, rented, label, price, coords,
 --       keyholders); exports GetPlayerHouses / GiveMetaKey / RemoveMetaKey / CheckHasMetaKey
 --   vms_housing  export GetProperty(id).metadata.enter | DB `houses`; keys via vms_housing:sv:giveKey/removeKey
 --   rtx_housing  export GetPlayerOwnedProperties / GetPropertyData(.enter.coords) / Get|SetPropertyLockStatus
 --   bcs_housing  export GetOwnedHomes / GetHome(.properties.entry) / LockHome / isLocked / Add|RemoveKeyHolder / GetKeyHolders
 --   tk_housing   export getPropertiesByIdentifier (list only - no coords/lock/keys public)
---   RxHousing   export GetOwnedProperties / GetProperty / AddKeyholder / RemoveKeyholder / GetPropertyKeyholders
 --   loaf_housing export GetPlayerHouses, else DB `loaf_properties` (owner, id = address, propertyid, rent)
 --       with `loaf_houses`.entrance for coords where present; keys need an undocumented keyId
 --   origen_housing exports getPlayerHouses(.entryCoords) / toggleDoor / getHouseDoor / addKeyHolder / removeKeyHolder
 ---@type table<string, fun(source: number, id: string): table[]> Per-system property-list adapters.
 local ADAPTERS = {}
 
----ps-housing: single `properties` table, no rental concept; entrance coords from the door_data
----JSON.
+---ps-housing: single `properties` table; entrance coords from the door_data JSON. Rent is upkeep
+---on an owned property (`rent_balance` drains to zero over PS_HOUSING_RENT_DAYS, then the property
+---is repossessed), so days-remaining is derived from the sale price rather than stored.
 ---@param _source number caller server id (unused - the table keys by citizenid)
 ---@param id string caller citizenid
 ---@return table[] homes
+local PS_HOUSING_RENT_DAYS = 60
+
 ADAPTERS['ps-housing'] = function(_source, id)
     local rows = dbQuery('SELECT * FROM `properties` WHERE `owner_citizenid` = ?', { id })
     if not rows then return {} end
     local out = {}
     for _, r in ipairs(rows) do
         local apt = s(r.apartment)
+        -- Apartments carry no sale price, and a price of 0 is a real state (ps-realtor creates
+        -- properties that way) - either means no rent, not zero days left.
+        local price = num(r.price)
+        local rentDays, rentBalance
+        if not apt and price > 0 then
+            rentBalance = num(r.rent_balance)
+            rentDays = rentBalance / (price / PS_HOUSING_RENT_DAYS)
+        end
         out[#out + 1] = home{
-            id      = r.property_id or r.id,
-            address = s(r.street) or s(r.description),
-            type    = apt and 'Apartment' or 'House',
-            area    = s(r.region),
+            id          = r.property_id or r.id,
+            address     = s(r.street) or s(r.description),
+            type        = apt and 'Apartment' or 'House',
+            area        = s(r.region),
+            value       = price,
+            status      = 'owned',
+            coords      = coordsFrom(r, 'door_data'),
+            rentDays    = rentDays,
+            rentBalance = rentBalance,
+        }
+    end
+    return out
+end
+
+---sd-housing: owner column on sd_housing_properties, entrance JSON for the pin. No rent column.
+---@param _source number caller server id (unused)
+---@param id string caller citizenid
+---@return table[] homes
+ADAPTERS['sd-housing'] = function(_source, id)
+    local rows = dbQuery('SELECT `id`, `label`, `kind`, `price`, `entrance` FROM `sd_housing_properties` WHERE `owner` = ?', { id })
+    if not rows then return {} end
+    local out = {}
+    for _, r in ipairs(rows) do
+        local kind = s(r.kind)
+        out[#out + 1] = home{
+            id      = r.id,
+            address = s(r.label) or 'Property',
+            type    = kind == 'apartment' and 'Apartment' or (kind == 'garage' and 'Garage' or 'House'),
             value   = r.price,
             status  = 'owned',
-            coords  = coordsFrom(r, 'door_data'),
+            coords  = coordsFrom(r, 'entrance'),
         }
     end
     return out
@@ -447,30 +500,6 @@ ADAPTERS['tk_housing'] = function(_source, id)
             type    = s(p.type),
             value   = p.price,
             status  = (s(p.owner) == id) and 'owned' or 'rented',
-        }
-    end
-    return out
-end
-
----RxHousing: export namespace is `RxHousing`; coords probed across common field names.
----@param _source number caller server id (unused - the export keys by identifier)
----@param id string caller identifier
----@return table[] homes
-ADAPTERS['RxHousing'] = function(_source, id)
-    local props
-    local ok, res = pcall(function() return exports['RxHousing']:GetOwnedProperties(id) end)
-    if ok and type(res) == 'table' then props = res end
-    if not props then return {} end
-    local out = {}
-    for _, p in pairs(props) do
-        out[#out + 1] = home{
-            id      = p.id or p.propertyId or p.label,
-            address = s(p.label) or s(p.address) or s(p.name),
-            type    = s(p.type) or s(p.propertyType),
-            area    = s(p.region) or s(p.area),
-            value   = p.price or p.value,
-            status  = 'owned',
-            coords  = coordsFrom(p, 'coords', 'enter', 'entrance', 'entryCoords', 'location'),
         }
     end
     return out
@@ -786,11 +815,11 @@ end
 ---@type table<string, { lock: boolean, keyList: boolean, keyManage: boolean }> Per-system action support.
 local CAPS = {
     ['bcs_housing']    = { lock = true,  keyList = true,  keyManage = true  },
+    ['sd-housing']     = { lock = false, keyList = true,  keyManage = false },
     ['ps-housing']     = { lock = false, keyList = true,  keyManage = true  },
     ['rtx_housing']    = { lock = true,  keyList = false, keyManage = false },
     ['tk_housing']     = { lock = false, keyList = false, keyManage = false },
     ['origen_housing'] = { lock = true,  keyList = false, keyManage = true  },
-    ['RxHousing']      = { lock = false, keyList = true,  keyManage = true  },
     ['qs-housing']     = { lock = false, keyList = true,  keyManage = true  },
     ['vms_housing']    = { lock = false, keyList = false, keyManage = true  },
     ['loaf_housing']   = { lock = false, keyList = false, keyManage = false },
@@ -803,7 +832,7 @@ local CAPS = {
 
 ---Capability flags for the active system, all-false when none is detected.
 ---@return { lock: boolean, keyList: boolean, keyManage: boolean }
-local function caps() return CAPS[ACTIVE or ''] or { lock = false, keyList = false, keyManage = false } end
+local function caps() return CAPS[ensureActive() or ''] or { lock = false, keyList = false, keyManage = false } end
 
 ---The first defined key name for a bcs home, defaulting to 'Resident' when none can be read.
 ---@param id any property id
@@ -836,7 +865,7 @@ end
 
 ---Resource name of the detected housing system, or nil. Read-only.
 ---@return string|nil
-function housing.activeSystem() return ACTIVE end
+function housing.activeSystem() return ensureActive() end
 
 ---Capability flags for the detected system (the app hides unsupported actions). Read-only.
 ---@return { lock: boolean, keyList: boolean, keyManage: boolean }
@@ -854,7 +883,7 @@ function housing.list(source)
     local id = player.getRealIdentifier(source)
     if not id then return {} end
 
-    local adapter = ADAPTERS[ACTIVE or '']
+    local adapter = ADAPTERS[ensureActive() or '']
     if not adapter then return {} end
 
     local ok, list = pcall(adapter, source, id)
@@ -955,15 +984,15 @@ function housing.keyHolders(src, id)
             out[#out + 1] = { id = tostring(k.identifier or k.id or ''), name = s(k.name) or 'Resident' }
         end
         return out
-    elseif ACTIVE == 'RxHousing' then
-        if not ownsProperty(src, id) then return {} end
-        local ok, list = pcall(function() return exports['RxHousing']:GetPropertyKeyholders(p) end)
-        return ok and resolveCids(list) or {}
     elseif ACTIVE == 'qs-housing' then
         if not ownsProperty(src, id) then return {} end
         local rows = dbQuery('SELECT `keyholders` FROM `player_houses` WHERE `id` = ? OR `house` = ?', { id, id })
         local raw  = rows and rows[1] and rows[1].keyholders
         return resolveCids(decodeJson(raw))
+    elseif ACTIVE == 'sd-housing' then
+        if not ownsProperty(src, id) then return {} end
+        local rows = dbQuery('SELECT `citizenid`, `name` FROM `sd_housing_keys` WHERE `property_id` = ?', { p })
+        return resolveCids(rows)
     elseif ACTIVE == 'ps-housing' then
         if not ownsProperty(src, id) then return {} end
         local r = clientExec(src, 'keyHolders', p)
@@ -1060,12 +1089,6 @@ function housing.giveKey(src, id, targetSrc)
         local ok = pcall(function() exports.bcs_housing:AddKeyHolder(p, targetSrc, bcsDefaultKey(p)) end)
         if ok then refreshHomes(src, targetSrc) end
         return ok
-    elseif ACTIVE == 'RxHousing' then
-        local cid = player.getRealIdentifier(targetSrc)
-        if not cid then return false end
-        local ok, res = pcall(function() return exports['RxHousing']:AddKeyholder(p, cid) end)
-        if ok and res ~= false then refreshHomes(src, targetSrc) end
-        return ok and res ~= false
     elseif ACTIVE == 'ps-housing' or ACTIVE == 'origen_housing' or ACTIVE == 'vms_housing' then
         local res = clientExec(src, 'give', p, targetSrc)
         if res then refreshHomes(src, targetSrc) end
@@ -1135,10 +1158,6 @@ function housing.removeKey(src, id, holderId)
     local p = pid(id)
     if ACTIVE == 'bcs_housing' then
         local ok = pcall(function() exports.bcs_housing:RemoveKeyHolder(p, holderId) end)
-        if ok then refreshHomes(src, holderId) end
-        return ok
-    elseif ACTIVE == 'RxHousing' then
-        local ok = pcall(function() exports['RxHousing']:RemoveKeyholder(p, holderId) end)
         if ok then refreshHomes(src, holderId) end
         return ok
     elseif ACTIVE == 'ps-housing' or ACTIVE == 'origen_housing' or ACTIVE == 'vms_housing' then

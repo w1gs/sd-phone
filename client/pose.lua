@@ -257,6 +257,11 @@ local function propCandidates(frame, open, stem, look, isFold)
     end
     if fold then offer(out, frame, (config.Phone.FoldPropPrefix or 'sd_phone_fold_') .. '%s' .. suffix, true) end
     offer(out, frame, config.Phone.PropPrefix .. '%s', false)
+    -- [VANGUARD] Colour is painted onto sd_phone_matte, sd_phone_gloss, or sd_phone_leather.
+    -- A finish model that does not stream still puts the black phone in the hand.
+    if frame ~= 'black' then
+        out[#out + 1] = { name = config.Phone.PropPrefix .. 'black', fold = false }
+    end
     return out
 end
 

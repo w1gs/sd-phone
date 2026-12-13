@@ -219,9 +219,9 @@ local function validPhone(raw)
 end
 
 ---Creates an account for an already-whitelisted app: validates username/password, optional
----recovery contacts (at least one required, each unique per app), and display name. Pass the
----caller's citizenid so a recovery number they do not own is refused; every client-reachable
----path has one, and the guard lives here rather than in a caller so no route can skip it.
+---recovery contacts (stored only when supplied), and display name. Pass the caller's
+---citizenid so a recovery number they do not own is refused; every client-reachable path has
+---one, and the guard lives here rather than in a caller so no route can skip it.
 ---@param app string account app key (already validated)
 ---@param payload table|nil client-supplied { username, password, name?, email?, phone? }
 ---@param cid string|nil caller citizenid; when given, the recovery phone must be theirs
@@ -241,9 +241,7 @@ function actions.createAccount(app, payload, cid)
             return fail('accounts.useOwnPhoneNumberSo', 'Use your own phone number so you can recover the account')
         end
     end
-    if not email and not phone then
-        return fail('accounts.addEmailPhoneNumberSo', 'Add an email or phone number so you can recover the account')
-    end
+    -- [VANGUARD] Email and phone are optional. Signup is a username and a password.
     local displayName = trim(payload.name)
     if displayName == '' then displayName = username end
     if #displayName > 50 then return fail('accounts.nameMust50CharactersFewer', 'Name must be 50 characters or fewer') end

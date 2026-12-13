@@ -10,8 +10,7 @@ local uploader   = require 'server.photos.uploader'
 local mediaLimit = require 'server.photos.mediaLimit'
 ---@type table Presigned upload slots (server.photos.presign): mint + claim for the direct path.
 local presign    = require 'server.photos.presign'
----@type table HTTP upload ingest (server.media.httpUpload): single-use slots on the server's HTTP port.
-local httpUpload = require 'server.media.httpUpload'
+
 ---@type table Call recording config (configs.callrec).
 local cfg        = require 'configs.callrec'
 ---@type table Shared server helpers (server.util): the ok/fail envelopes.
@@ -187,25 +186,12 @@ RegisterNetEvent('sd-phone:server:callrec:upload', function(payload)
     ingest(source, payload.audio, payload)
 end)
 
----React -> server: open an HTTP upload slot for a recording. The call details are settled here,
----so the body that follows is nothing but the audio.
----@param payload table { duration, oneSided, peerNumber, peerName, direction }
-lib.callback.register('sd-phone:server:callrec:httpSlot', function(src, payload)
-    if not cfg.Enabled then return { success = false, code = 'unavailable' } end
-    local meta = type(payload) == 'table' and payload or {}
-
-    local slot, why = nil, 'busy'
-    if not uploading[src] then
-        slot, why = httpUpload.mint(src, MAX_AUDIO_BYTES, function(owner, body)
-            ingest(owner, body, meta, true)
-            return { success = true }
-        end)
-    end
-    if not slot then
-        TriggerClientEvent('sd-phone:client:callrec:failed', src, refusal(why))
-        return { success = false, code = why }
-    end
-    return { success = true, data = slot }
+---React -> server: the phone asks for an HTTP slot before the latent upload. That port accepts
+---the connection and then resets it, and the phone waits out the abort before it will send the
+---recording. `unavailable` is "try the next path". The latent handler still refuses the upload
+---while call recording is switched off.
+lib.callback.register('sd-phone:server:callrec:httpSlot', function()
+    return { success = false, code = 'unavailable' }
 end)
 
 AddEventHandler('playerDropped', function() uploading[source] = nil end)

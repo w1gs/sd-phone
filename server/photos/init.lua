@@ -223,16 +223,21 @@ RegisterNetEvent('sd-phone:server:photos:upload', function(image)
     startUpload(src, image, false)
 end)
 
----React -> server: open an HTTP upload slot for a photo or a clip, sized for the larger of the two
----caps only when a clip is announced.
+---React -> server: open an HTTP upload slot for a clip. Stills are refused here on purpose.
+---The game HTTP port accepts the connection and then resets it, and the phone waits out a 60s
+---abort before it will send the photo as a latent event. `unavailable` is the code the camera
+---treats as "try the next path" rather than as a failure to show the player.
 ---@param payload table { kind: 'photo'|'clip' }
 lib.callback.register('sd-phone:server:photos:httpSlot', function(src, payload)
     local isVideo = type(payload) == 'table' and payload.kind == 'clip'
+    if not isVideo then
+        return { success = false, code = 'unavailable' }
+    end
     local slot, why = nil, 'busy'
     if not uploading[src] then
-        slot, why = httpUpload.mint(src, isVideo and MAX_VIDEO_BYTES or MAX_PHOTO_BYTES, function(owner, body)
-            logUpload(owner, isVideo and 'clip' or 'photo', #body, 1, nil)
-            startUpload(owner, body, isVideo, true)
+        slot, why = httpUpload.mint(src, MAX_VIDEO_BYTES, function(owner, body)
+            logUpload(owner, 'clip', #body, 1, nil)
+            startUpload(owner, body, true, true)
             return { success = true }
         end)
     end

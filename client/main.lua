@@ -363,8 +363,9 @@ end
 -- app, a video call and the scripted lens add their own keys to the same set, and that thread is the
 -- one that applies it.
 
----@type integer[] INPUT_FRONTEND_PAUSE and its alternate; held whenever the phone is on screen.
-local CONTROLS_PAUSE <const> = { 199, 200 }
+---@type integer[] INPUT_FRONTEND_PAUSE, its alternate, and INPUT_FRONTEND_ESC (322) - pause-menu
+---scripts watch 322 as a separate index; held whenever the phone is on screen.
+local CONTROLS_PAUSE <const> = { 199, 200, 322 }
 
 ---@type integer[] Combat, melee, weapon-wheel, cover, chat - and the scroll-wheel fall-throughs
 ---under keep-input, because the phone owns the wheel and vehicle radio cycling must not react.
@@ -770,8 +771,11 @@ propScreen.bind(ClosePhone, OpenPhone)
 -- to fire while the pause menu is up, and clears both halves out of the chat suggestion list. It
 -- invokes the handlers as METHODS, so each is handed the keybind table as a first argument; all of
 -- these take none, so it falls away.
+-- NB: keybind defaults only apply the first time a client sees a command name; renamed from
+-- `sdphone_toggle` so the F2 default re-applies (F1 collided with vrp_radialmenu). Players'
+-- stored bindings key off `+sdphone_open` - rename again if the default ever has to move.
 lib.addKeybind({
-    name        = 'sdphone_toggle',
+    name        = 'sdphone_open',
     description = 'Toggle Phone',
     defaultKey  = config.Phone.Keybind,
     onPressed   = TogglePhone,

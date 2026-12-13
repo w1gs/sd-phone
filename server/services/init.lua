@@ -117,6 +117,30 @@ exports('messageCompany', function(source, payload)
     return { success = result.success == true, message = result.message }
 end)
 
+---Public export: exports['sd-phone']:createBusinessInvoice(source, payload). Raises an invoice from
+---the sender's on-duty business to { serverId?, number?, amount, note? }, exactly as the Services
+---tab does; returns { success, message? }.
+---@param source number on-duty employee's server id (the company resolves from their active job)
+---@param payload table
+---@return { success: boolean, message?: string }
+exports('createBusinessInvoice', function(source, payload)
+    if type(source) ~= 'number' then return util.fail('Player not found') end
+    local result = invoices.create(source, payload)
+    return { success = result.success == true, message = result.message }
+end)
+
+---Public export: exports['sd-phone']:createPersonalInvoice(source, payload). Raises a person-to-person
+---invoice from the sender to { serverId?, number?, amount, note? }, exactly as the Wallet's
+---Invoices tab does; returns { success, message? }.
+---@param source number sender's server id
+---@param payload table
+---@return { success: boolean, message?: string }
+exports('createPersonalInvoice', function(source, payload)
+    if type(source) ~= 'number' then return util.fail('Player not found') end
+    local result = invoices.personalCreate(source, payload)
+    return { success = result.success == true, message = result.message }
+end)
+
 ---Public export: exports['sd-phone']:fireEmployee(citizenid, job). Fires a character from a job
 ---the way the Services app does and drops it from their phone job list; no permission checks.
 ---@param citizenid string framework character id (citizenid on QBCore/QBox, identifier on ESX)

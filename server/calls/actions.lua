@@ -173,13 +173,10 @@ local function listenersNear(location)
     return out
 end
 
----Silences a booth for exactly the players that were told it was ringing. Players move between
----the two events, so the recorded set is authoritative, not a fresh proximity scan.
+---Silences a booth on every client. The client no-ops when it was never told this channel.
 ---@param ring table ring from `boothRings`
 local function stopBoothRing(ring)
-    for lsrc in pairs(ring.heard) do
-        TriggerClientEvent('sd-phone:client:payphone:ringStop', lsrc, { channel = ring.channel })
-    end
+    TriggerClientEvent('sd-phone:client:payphone:ringStop', -1, { channel = ring.channel })
 end
 
 ---Stops an unanswered booth ring: silences every listening client's booth, tells the caller,
@@ -643,12 +640,10 @@ function actions.dial(source, payload)
             if location then
                 local channel = nextChannel
                 nextChannel = nextChannel + 1
-                local heard = listenersNear(location)
                 boothRings[channel] = {
                     channel     = channel,
                     location    = location,
                     boothNumber = dialed,
-                    heard       = heard,
                     caller      = { src = source, cid = cid, name = player.getName(source), number = digits(myNumber) },
                 }
                 TriggerClientEvent('sd-phone:client:call:outgoing', source, {
@@ -656,9 +651,8 @@ function actions.dial(source, payload)
                     name    = contactNameFor(cid, dialed),
                     number  = dialed,
                 })
-                for lsrc in pairs(heard) do
-                    TriggerClientEvent('sd-phone:client:payphone:ringStart', lsrc, { channel = channel, location = location })
-                end
+                -- [VANGUARD] Fan out to every client; the 50 m discard lives on the client so a bad server coord cannot mute the booth.
+                TriggerClientEvent('sd-phone:client:payphone:ringStart', -1, { channel = channel, location = location })
                 local ringChannel = channel
                 SetTimeout(tonumber(pcfg.Inbound.RingTimeout) or 30000, function()
                     cancelBoothRing(ringChannel, 'no-answer')
@@ -1296,6 +1290,16 @@ function actions.current(source)
                         number = ring.caller.number,
                         name   = contactNameFor(player.getIdentifier(source), ring.caller.number), elapsed = 0 })
         end
+        -- [VANGUARD] Booth rings live in boothRings, not sessions; omit them and a reconcile wipes the outgoing panel.
+        local bchannel, bring = boothRingForSource(source)
+        if bring then
+            return ok({
+                channel = bchannel, phase = 'outgoing',
+                number  = bring.boothNumber,
+                name    = contactNameFor(player.getIdentifier(source), bring.boothNumber),
+                elapsed = 0,
+            })
+        end
         -- /fakecall and /fakering have no session or ring behind them, so without this a reconcile
         -- would answer "no call" and wipe the panel the moment the phone is closed and reopened.
         local dring = devRings[source]
@@ -1409,7 +1413,7 @@ end
 ---@param info table { channel, number, name, seconds }
 ---@return boolean started false while the player is already on a call or another fake
 function actions.devRing(src, info)
-    if sessionForSource(src) or ringForSource(src) or devRings[src] or devFake[src] then return false end
+    if sessionForSource(src) or ringForSource(src) or boothRingForSource(src) or devRings[src] or devFake[src] then return false end
     devRings[src] = { channel = info.channel, number = info.number, name = info.name }
     TriggerClientEvent('sd-phone:client:call:incoming', src, {
         channel = info.channel, name = info.name, number = info.number, video = false,

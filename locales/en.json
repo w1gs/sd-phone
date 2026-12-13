@@ -789,7 +789,7 @@
     "uploadFailRateLimit": "Slow down a moment, then try again.",
     "uploadFailSave": "Uploaded, but it could not be saved.",
     "uploadFailTooLarge": "That capture is too large to upload.",
-    "uploading": "Uploading…"
+    "uploading": "Saving…"
   },
   "cases": {
     "accessory": "Accessory",

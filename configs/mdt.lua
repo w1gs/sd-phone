@@ -15,6 +15,9 @@ return {
     --
     -- To run a terminal on the phone itself, set `mdt` to `enabled = true` in
     -- configs/apps.lua as well.
+    --
+    -- Vanguard: kept OFF. The server's MDT is sky_policejob's; enabling this would
+    -- stand up a second, competing terminal. Re-assert on every upgrade.
     Enabled = false,
 
     -- Departments whose members reach the MDT. A player's ACTIVE framework job

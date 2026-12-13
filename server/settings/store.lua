@@ -1662,14 +1662,23 @@ function store.setReopenApp(citizenid, on, device)
     ]], { citizenid, device, on == true and 1 or 0 })
 end
 
----Returns a player's light/dark theme, defaulting to 'light'. Read-only.
+-- Vanguard: default flipped to dark. Only an explicit 'light' returns light, so NULL and no-row
+-- fall through to dark while a deliberate light choice is kept. Both readers (getTheme and
+-- store.snapshot, which is what the NUI actually hydrates from) must go through this.
+---@param stored string|nil raw phone_settings.theme column value, nil when the row is absent
+---@return string theme 'light' | 'dark'
+local function normalizeTheme(stored)
+    return stored == 'light' and 'light' or 'dark'
+end
+
+---Returns a player's light/dark theme, defaulting to 'dark'. Read-only.
 ---@param citizenid string framework per-character id
 ---@return string theme 'light' | 'dark'
 function store.getTheme(citizenid, device)
     device = device or 'phone'
-    if not citizenid or citizenid == '' then return 'light' end
+    if not citizenid or citizenid == '' then return 'dark' end
     local row = MySQL.single.await('SELECT theme FROM phone_settings WHERE citizenid = ? AND device = ?', { citizenid, device })
-    return row and row.theme == 'dark' and 'dark' or 'light'
+    return normalizeTheme(row and row.theme)
 end
 
 ---Persists a player's light/dark theme (upsert), whitelisted to the known values.
@@ -2576,7 +2585,7 @@ function store.snapshot(citizenid, device)
         streamerHide     = row and decodeColumn(row.streamer_hide, nil) or nil,
         reopenApp        = row ~= nil and (row.reopen_app == true or tonumber(row.reopen_app) == 1),
         setupDone        = row ~= nil and (row.setup_done == true or tonumber(row.setup_done) == 1),
-        theme            = (row and row.theme == 'dark') and 'dark' or 'light',
+        theme            = normalizeTheme(row and row.theme),
         darkTheme        = dark,
         lightTheme       = light,
         accent           = accent,

@@ -638,7 +638,13 @@ local function spawnClerk(index, shop)
     SetEntityInvincible(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
     FreezeEntityPosition(ped, true)
+    -- [VANGUARD] WORLD_HUMAN_STAND_MOBILE talks into the phone. Block every speech path before the scenario starts.
+    StopPedSpeaking(ped, true)
+    DisablePedPainAudio(ped, true)
+    BlockAllSpeechFromPed(ped, true, true)
     TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_STAND_MOBILE', 0, true)
+    StopCurrentPlayingAmbientSpeech(ped)
+    StopCurrentPlayingSpeech(ped)
     clerks[index] = ped
     target.onReady(function()
         if clerks[index] ~= ped then return end

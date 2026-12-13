@@ -15,8 +15,6 @@ local uploader = require 'server.photos.uploader'
 local mediaLimit = require 'server.photos.mediaLimit'
 ---@type table Presigned upload slots (server.photos.presign): mint + claim for the direct path.
 local presign  = require 'server.photos.presign'
----@type table HTTP upload ingest (server.media.httpUpload): single-use slots on the server's HTTP port.
-local httpUpload = require 'server.media.httpUpload'
 ---@type table Shared server helpers (server.util): the player-drop cleanup hook.
 local util     = require 'server.util'
 ---@type table AirShare core (server.share.core): per-kind delivery handler registry.
@@ -179,22 +177,11 @@ RegisterNetEvent('sd-phone:server:voice:upload', function(payload)
     ingest(src, payload.audio, payload.name, payload.duration)
 end)
 
----React -> server: open an HTTP upload slot for a memo. The name and duration are settled here,
----so the body that follows is nothing but the recording.
-lib.callback.register('sd-phone:server:voice:httpSlot', function(src, payload)
-    payload = type(payload) == 'table' and payload or {}
-    local name, duration = payload.name, payload.duration
-
-    local slot, why = nil, 'busy'
-    if not uploading[src] then
-        slot, why = httpUpload.mint(src, VM.MaxAudioBytes, function(owner, body)
-            ingest(owner, body, name, duration, true)
-            return { success = true }
-        end)
-    end
-    if not slot then
-        TriggerClientEvent('sd-phone:client:voice:uploadFailed', src, refusal(why))
-        return { success = false, code = why }
-    end
-    return { success = true, data = slot }
+---React -> server: the phone asks for an HTTP upload slot before it will send the memo as a
+---latent event. The game HTTP port accepts the connection and then resets it, and the phone
+---waits out that abort (about a minute) before trying the next path. `unavailable` is the code
+---the uploader treats as "try the next path" rather than a failure to show the player. Direct
+---upload is off, so the latent event is the path that actually stores the recording.
+lib.callback.register('sd-phone:server:voice:httpSlot', function()
+    return { success = false, code = 'unavailable' }
 end)

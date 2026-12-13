@@ -11,8 +11,6 @@ local uploader   = require 'server.photos.uploader'
 local mediaLimit = require 'server.photos.mediaLimit'
 ---@type table Presigned upload slots (server.photos.presign): mint + claim for the direct path.
 local presign    = require 'server.photos.presign'
----@type table HTTP upload ingest (server.media.httpUpload): single-use slots on the server's HTTP port.
-local httpUpload = require 'server.media.httpUpload'
 ---@type table Media trust boundary: remembers uploader-returned voicemail URLs for delivery.
 local mediaGuard = require 'server.media.guard'
 ---@type table Player bridge (bridge.server.player): citizenid for the shared upload budget.
@@ -153,15 +151,10 @@ lib.callback.register('sd-phone:server:voicemail:upload', function(src, payload)
     return host(src, payload.audio)
 end)
 
----React -> server: open an HTTP upload slot for a voicemail. The last part is answered with the
----hosted URL, exactly as the base64 route answers.
----@param src number player server id
----@return table result { success, message?, data = { path, partBytes } }
-lib.callback.register('sd-phone:server:voicemail:httpSlot', function(src)
-    if uploading[src] then return refusal('busy') end
-    local slot, why = httpUpload.mint(src, MAX_AUDIO_BYTES, function(owner, body)
-        return host(owner, body, true)
-    end)
-    if not slot then return refusal(why) end
-    return util.ok(slot)
+---React -> server: the phone asks for an HTTP slot before the base64 route. That port accepts
+---the connection and then resets it, and a real failure here (anything other than `unavailable`)
+---stops the phone from trying the base64 route at all. Direct upload is off, so the base64 route
+---is the one that stores the voicemail.
+lib.callback.register('sd-phone:server:voicemail:httpSlot', function()
+    return { success = false, code = 'unavailable' }
 end)

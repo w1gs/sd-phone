@@ -20,13 +20,62 @@ local uploader = {}
 ---@type table Photos config (configs/photos.lua): which CDN the uploads go to.
 local PHOTOS = type(config.Photos) == 'table' and config.Photos or {}
 
--- Response shape: { data = { id, url }, status = "ok" }.
----@type string Fivemanage media upload endpoint (v3 base64 route).
-local UPLOAD_URL = 'https://api.fivemanage.com/api/v3/file/base64'
-
 -- Media key: configs/server/apikeys.lua (FivemanageMedia), else the legacy convar below.
 ---@type string Legacy convar name still honoured when the config key is blank.
 local CONVAR_KEY = 'sd_fivemanage_key'
+
+---@type string This resource's name, used to reach the Node upload helper.
+local RESOURCE = GetCurrentResourceName()
+
+---@type integer Milliseconds an in-flight Fivemanage upload may wait. The Node request gives up
+---first, at 55s, so this only fires when the helper never answers at all.
+local UPLOAD_TIMEOUT_MS = 60000
+
+---@type boolean|nil Cached result of the helper probe; nil until first use.
+local helperReady
+
+---@type table<string, fun(url: string|nil, err: string|nil, code: string|nil)> Ticket -> caller.
+local waiting = {}
+
+---@type integer Rolling counter behind each Fivemanage ticket.
+local nextTicket = 0
+
+---Calls one export on the Node upload helper, swallowing a missing runtime.
+---@param name string
+---@return boolean okCall, any result
+local function callHelper(name, ...)
+    return pcall(function(...) return exports[RESOURCE][name](exports[RESOURCE], ...) end, ...)
+end
+
+---True when server/upload.js loaded. Probed once, then cached.
+---@return boolean
+local function helperAvailable()
+    if helperReady == nil then
+        local okCall, res = callHelper('sdUploadReady')
+        helperReady = okCall and res == true
+        if not helperReady then
+            print('^1[sd-phone:photos]^0 Node upload helper did not load, so Fivemanage uploads cannot be sent.')
+        end
+    end
+    return helperReady
+end
+
+---Settles a waiting Fivemanage caller exactly once.
+---@param ticket string
+---@param url string|nil
+---@param err string|nil
+---@param code string|nil
+local function settle(ticket, url, err, code)
+    local pending = waiting[ticket]
+    if not pending then return end
+    waiting[ticket] = nil
+    pending(url, err, code)
+end
+
+---Node helper -> Lua. Qbox uses a different event, so the two ticket spaces never meet.
+AddEventHandler('sd-phone:server:upload:fivemanage', function(ticket, url, err, code)
+    settle(tostring(ticket), url, err, code)
+end)
 
 ---Returns the Fivemanage Media token: configs/server/apikeys.lua first, else the legacy
 ---convar; read fresh on every upload.
@@ -67,6 +116,9 @@ end
 ---calls `cb(url|nil, err, code)` exactly once. `err` is the human sentence the recording and
 ---bodycam UIs already surface; `code` is a stable token the phone maps to a translated line, so
 ---a caller can localise the reason without matching on English prose.
+---
+---Sent by server/upload.js over IPv4. PerformHttpRequest follows Fivemanage's IPv6 addresses and
+---was taking 30-60 seconds before the gallery row could be written.
 ---@param base64Image string media as a base64 data-URL (data:image/...;base64,...)
 ---@param filename string suggested filename stored alongside the upload
 ---@param cb fun(url: string|nil, err: string|nil, code: 'no-key'|'bad-data'|'provider'|nil)
@@ -85,50 +137,24 @@ local function uploadFivemanage(base64Image, filename, cb)
         return
     end
 
+    if not helperAvailable() then
+        cb(nil, 'The Fivemanage uploader is unavailable on this server', 'provider')
+        return
+    end
 
-    local body = json.encode({
-        base64   = base64Image,
-        filename = filename or ('sdphone-%d.jpg'):format(os.time()),
-    })
+    nextTicket = nextTicket + 1
+    local ticket = ('fm:%d'):format(nextTicket)
+    waiting[ticket] = cb
 
+    local okCall = callHelper('sdUploadFivemanage', ticket, key, base64Image, filename or ('sdphone-%d.jpg'):format(os.time()))
+    if not okCall then
+        settle(ticket, nil, 'The Fivemanage uploader could not be reached', 'provider')
+        return
+    end
 
-    PerformHttpRequest(UPLOAD_URL, function(status, responseBody, _headers)
-
-        -- Each branch reports the same 'provider' code to the player, who can act on none of
-        -- them, while the console line names the one that actually happened.
-        if status ~= 200 and status ~= 201 then
-            print(('^1[sd-phone:photos]^0 [UPLOAD] Fivemanage rejected the upload: HTTP %s %s')
-                :format(tostring(status), tostring(responseBody)))
-            cb(nil, ('Fivemanage upload failed: HTTP %s'):format(tostring(status)), 'provider')
-            return
-        end
-
-        if not responseBody or responseBody == '' then
-            print('^1[sd-phone:photos]^0 [UPLOAD] Fivemanage returned an empty response body')
-            cb(nil, 'Empty response from Fivemanage', 'provider')
-            return
-        end
-
-        local okJson, decoded = pcall(json.decode, responseBody)
-        if not okJson or type(decoded) ~= 'table' then
-            print(('^1[sd-phone:photos]^0 [UPLOAD] unparseable Fivemanage response: %s')
-                :format(tostring(responseBody)))
-            cb(nil, 'Could not parse the Fivemanage response', 'provider')
-            return
-        end
-
-        local url = type(decoded.data) == 'table' and decoded.data.url or nil
-        if type(url) ~= 'string' or url == '' then
-            print(('^1[sd-phone:photos]^0 [UPLOAD] Fivemanage returned no URL: %s'):format(tostring(responseBody)))
-            cb(nil, 'Fivemanage returned no URL', 'provider')
-            return
-        end
-
-        cb(url, nil)
-    end, 'POST', body, {
-        ['Content-Type']  = 'application/json',
-        ['Authorization'] = key,
-    })
+    SetTimeout(UPLOAD_TIMEOUT_MS, function()
+        settle(ticket, nil, 'Fivemanage did not answer in time', 'provider')
+    end)
 end
 
 ---Uploads a base64 data-URL to whichever CDN this server is set to and hands back the hosted URL.

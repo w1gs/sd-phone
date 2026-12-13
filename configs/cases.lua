@@ -41,9 +41,9 @@ return {
     --   ped     the clerk's model; false for no clerk, just the spot
     --   blip    false to leave this store off the map
     Stores = {
-        { name = 'Digital Den Little Seoul', coords = vec4(-658.85, -854.77, 24.51, 358.96), ped = 'a_m_y_hipster_02' },   -- Vespucci Boulevard and Palomino Avenue
-        { name = 'Digital Den Mirror Park',  coords = vec4(1137.70, -470.50, 66.64, 255.0), ped = 'a_f_y_hipster_02' },   -- Mirror Park Boulevard, at the shop's door
-        { name = 'LifeInvader',              coords = vec4(-1078.90, -260.75, 37.79, 207.8), ped = 'a_m_y_business_02' },  -- Rockford Hills, beside the office's front doors
+       -- { name = 'Digital Den Little Seoul', coords = vec4(-658.85, -854.77, 24.51, 358.96), ped = 'a_m_y_hipster_02' },   -- Vespucci Boulevard and Palomino Avenue
+       -- { name = 'Digital Den Mirror Park',  coords = vec4(1137.70, -470.50, 66.64, 255.0), ped = 'a_f_y_hipster_02' },   -- Mirror Park Boulevard, at the shop's door
+       -- { name = 'LifeInvader',              coords = vec4(-1078.90, -260.75, 37.79, 207.8), ped = 'a_m_y_business_02' },  -- Rockford Hills, beside the office's front doors
     },
     -- The stores' blip. `label` names a store that sells phones as well (configs/phonestore.lua);
     -- `casesLabel` one that only sells cases.
@@ -54,7 +54,7 @@ return {
     -- curved screen wall behind the phone that moves in the colour of the case being designed, far
     -- from the store, where no weather or daylight reaches. false, or an sd-phone-props without the
     -- studio, shows the phone in front of whatever is behind the clerk instead.
-    Studio = true,
+    Studio = false,
 
     -- What each part costs. A case's price is its style plus every extra it carries; colours are
     -- free. Give Pattern, Accessory, Charm or Sticker one number for all of them, or a table by

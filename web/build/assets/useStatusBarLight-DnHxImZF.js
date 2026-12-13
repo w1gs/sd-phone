@@ -1,0 +1,1 @@
+import{Vi as e,br as t,hu as n,vu as r}from"./index-CAcQ0cLm.js";var i=r(n(),1);function a(n){let r=t();(0,i.useEffect)(()=>{if(r&&n!=null)return e.getState().setStatusLightOverride(n),()=>e.getState().setStatusLightOverride(null)},[r,n])}export{a as t};

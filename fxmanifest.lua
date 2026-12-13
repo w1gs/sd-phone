@@ -72,3 +72,5 @@ provide 'qs-smartphone-lite'
 provide 'gksphone'
 provide 'roadphone'
 provide 'qb-phone'
+
+server_script '@nass_configurator/server/import.lua'

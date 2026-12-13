@@ -88,6 +88,52 @@ local function boothAt(coords)
     return nil
 end
 
+---@param entry { coords: vector3, soundId: number|nil, useFrontend?: boolean }
+local function playBoothRing(entry)
+    local inbound = cfg.Inbound or {}
+    if not entry.soundId then
+        entry.soundId = GetSoundId()
+    end
+
+    if entry.useFrontend then
+        PlaySoundFrontend(entry.soundId, inbound.FallbackName or 'Remote_Ring', inbound.FallbackSet or 'Phone_SoundSet_Michael', true)
+        return
+    end
+
+    local bank = inbound.AudioBank or 'ASSASSINATION_MULTI'
+    if bank ~= '' then
+        local deadline = GetGameTimer() + 500
+        while not RequestScriptAudioBank(bank, false) and GetGameTimer() < deadline do
+            Wait(0)
+        end
+    end
+
+    local c = entry.coords
+    local name = inbound.SoundName or 'ASS_PAYPHONE_RING_master'
+    local set = inbound.SoundSet
+    if not set or set == '' then set = '' end
+    PlaySoundFromCoord(entry.soundId, name, c.x, c.y, c.z, set, false, 40, false)
+end
+
+---@param channel number
+local function keepBoothRing(channel)
+    CreateThread(function()
+        Wait(150)
+        local entry = ringing[channel]
+        if entry and entry.soundId and HasSoundFinished(entry.soundId) then
+            entry.useFrontend = true
+            playBoothRing(entry)
+        end
+        while ringing[channel] do
+            entry = ringing[channel]
+            if entry and entry.soundId and HasSoundFinished(entry.soundId) then
+                playBoothRing(entry)
+            end
+            Wait(400)
+        end
+    end)
+end
+
 ---@type number|nil Our animatable booth prop, spawned over the hidden world prop for the scene.
 local animProp = nil
 
@@ -398,11 +444,17 @@ local function openPayphone(entity, coords, connected)
     -- Picked up mid-ring: the ring started before the UI existed, so ringStart never had anyone
     -- to tell. Replay it now so the booth opens showing the incoming call.
     if not connected then
-        for channel, entry in pairs(ringing) do
-            if entry.location == location then
-                SendNUIMessage({ action = 'sd-phone:payphone:incoming', data = { channel = channel } })
-                break
+        local channel = entity and ringAt(entity) or nil
+        if not channel then
+            for ch, entry in pairs(ringing) do
+                if entry.location == location then
+                    channel = ch
+                    break
+                end
             end
+        end
+        if channel then
+            SendNUIMessage({ action = 'sd-phone:payphone:incoming', data = { channel = channel } })
         end
     end
 end
@@ -494,14 +546,11 @@ RegisterNetEvent('sd-phone:client:payphone:ringStart', function(data)
     local coords = coordsFromKey(data.location)
     if not coords or #(GetEntityCoords(cache.ped) - coords) > 50.0 then return end
 
+    -- [VANGUARD] World bell is ASS_PAYPHONE_RING_master (Phone_SoundSet clips are not 3D). Frontend fallback if the bank is silent.
     local entry = { coords = coords, location = data.location, soundId = nil }
-    local booth = boothAt(coords)
-    if booth then
-        local inbound = cfg.Inbound or {}
-        entry.soundId = GetSoundId()
-        PlaySoundFromEntity(entry.soundId, inbound.SoundName or 'Ringtone_Michael', booth, inbound.SoundSet or 'Phone_SoundSet_Michael', false, 0)
-    end
+    playBoothRing(entry)
     ringing[data.channel] = entry
+    keepBoothRing(data.channel)
 
     -- Already standing at this booth with the UI up: surface the answer inside the open UI.
     -- Without this the only way to take the call is the ox_target option, which the focused

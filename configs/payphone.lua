@@ -7,7 +7,7 @@ return {
     Enabled = true,
 
     -- Console prints through the booth interaction/prop-swap path, for debugging.
-    Debug = true,
+    Debug = false,
 
     -- When true the callee sees a withheld caller ("Payphone") instead of the booth's number.
     Anonymous = false,
@@ -80,9 +80,12 @@ return {
         Enabled = true,
         -- How long the booth rings before the caller hears "no answer" (ms).
         RingTimeout = 30000,
-        -- Sound played from the booth object while it rings. Remote_Ring is the
-        -- dial-side ringback tone - use a Ringtone_* sound for an incoming ring.
-        SoundName = 'Ringtone_Michael',
-        SoundSet  = 'Phone_SoundSet_Michael',
+        -- Story-mode payphone bell (3D). Phone_SoundSet_* clips are cellphone frontend audio
+        -- and stay silent in the world. Empty SoundSet is required for *_master sounds.
+        SoundName = 'ASS_PAYPHONE_RING_master',
+        SoundSet  = '',
+        AudioBank = 'ASSASSINATION_MULTI',
+        FallbackName = 'Remote_Ring',
+        FallbackSet  = 'Phone_SoundSet_Michael',
     },
 }

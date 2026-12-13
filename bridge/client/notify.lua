@@ -2,10 +2,13 @@
 local framework = require 'bridge.shared.framework'
 
 -- Toggles for the notification backend.
+-- Vanguard: routed to lation_ui, our canonical toast skin, so phone notifications read as the
+-- same product as every other one. chooseBackend() tests USE_OX_LIB first and ox_lib is always
+-- loaded here, so both flags must move together.
 ---@type boolean Use ox_lib's lib.notify when ox_lib is loaded.
-local USE_OX_LIB    = true
+local USE_OX_LIB    = false
 ---@type boolean Use lation_ui's notify export instead (only consulted when the ox_lib path is off/unavailable).
-local USE_LATION_UI = false
+local USE_LATION_UI = true
 
 ---@type table Notify module; the table returned at end of file. Client-side notification bridge:
 ---one show() over whichever toast backend the server runs (ox_lib, lation_ui, or the framework's

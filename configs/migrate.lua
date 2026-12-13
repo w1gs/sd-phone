@@ -43,6 +43,9 @@ return {
 
     -- Dry run: count everything and log the plan, but write nothing. Run the console command with
     -- `sdphone:migrate dry` for a preview without flipping this.
+    -- Vanguard: LIVE, and safe to leave on. A marker row in phone_migrations stops it repeating and
+    -- every write is fill-only, so once the lb-phone phone_* tables are drained it is a no-op.
+    -- lb-phone's tables are deliberately left in place - do not drop them until imports look good.
     dryRun = false,
 
     -- Per-domain switches, if you want to import only some of it. `numbers` must stay on: every

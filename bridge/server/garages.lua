@@ -40,9 +40,12 @@ end
 -- storedFallback=false opts out of statusOf's generic 1-means-stored fallback. `outState` is the
 -- state value written to mean "out"; `outGarage` is set only on systems that mark out in the
 -- GARAGE column. Storage per system:
---   qb-garages / qbx_garages / jg-advancedgarages : player_vehicles
+--   qb-garages / qbx_garages                       : player_vehicles
 --       garage=`garage`, state=`state` (0 out / 1 stored / 2 impound),
 --       fuel=`fuel` (0-100), engine/body=`engine`/`body` (0-1000), props=`mods`
+--   jg-advancedgarages                             : player_vehicles
+--       garage=`garage_id`, state=`in_garage`, impound=`impound`.
+--       A property-garage store sets `in_garage` and leaves the legacy `state` column at 0.
 --   lunar_garage / nc_garage                       : player_vehicles, garage/state
 --   op-garages                                     : player_vehicles/owned_vehicles, garage is the
 --       numeric `vehicleGarage` index (label via its getGarageByIndex export), state=`state` (qb)
@@ -163,13 +166,23 @@ local function detectSystem()
     return nil
 end
 
----@type string|nil Active garage system's resource name, resolved once at load (nil = none). This
----is the name exports are called on.
-local ACTIVE  = detectSystem()
+---@type string|nil Active garage system's resource name. Exports are called on this.
+---Not fixed at load: sd-phone is ensured with [ui], and jg-advancedgarages starts later
+---with [vehicles]. A one-shot check misses it and the default profile keeps reading qb `state`.
+local ACTIVE
 ---@type string|nil The active system under the name its profile and branches are keyed by.
-local SYSTEM  = ACTIVE and (CANONICAL[ACTIVE] or ACTIVE) or nil
+local SYSTEM
 ---@type table Column profile for the active system; missing keys inherit DEFAULT_PROFILE.
-local PROFILE = setmetatable(PROFILES[SYSTEM or ''] or {}, { __index = DEFAULT_PROFILE })
+local PROFILE
+
+---Bind ACTIVE/SYSTEM/PROFILE to whichever supported garage resource is started now.
+local function refreshSystem()
+    ACTIVE = detectSystem()
+    SYSTEM = ACTIVE and (CANONICAL[ACTIVE] or ACTIVE) or nil
+    PROFILE = setmetatable(PROFILES[SYSTEM or ''] or {}, { __index = DEFAULT_PROFILE })
+end
+
+refreshSystem()
 
 ---First non-nil value among the named columns of a row, in preference order.
 ---@param row table DB row
@@ -303,6 +316,12 @@ local function statusOf(row)
     if PROFILE.impound and PROFILE.impound[v] then return 'out', true end
     if PROFILE.stored and PROFILE.stored[v] then return 'stored', false end
     if PROFILE.storedFallback ~= false and v == 1 then return 'stored', false end
+    -- Property garages (ps-housing → jg) write `in_garage` and leave qb `state` at 0.
+    -- A profile that reads `state` first would call that car out, and displayStatus
+    -- would then mark the missing plate impounded. oxmysql returns TINYINT(1) as a boolean.
+    local parked = row.in_garage
+    if type(parked) == 'string' then parked = tonumber(parked) end
+    if parked == true or parked == 1 then return 'stored', false end
     return 'out', false
 end
 
@@ -750,19 +769,31 @@ local function loadGarageCollection()
 end
 
 -- A cached collection holds tables owned by the garage resource, so a restart must drop it rather
--- than hand out references into the old instance.
-if ACTIVE then
-    local function dropCollection(name)
-        if name == ACTIVE then
-            gcolCache, gcolAt   = nil, 0
-            qsCache, qsParsed   = nil, false
-            discoveredCache, discoveredResolved = nil, false
-            columnCache = {}
+-- than hand out references into the old instance. Also re-bind the profile: the handler has to
+-- exist even when no garage resource had started at load.
+local function garageResourceChanged(name)
+    local watched = name == ACTIVE
+    if not watched then
+        for _, candidate in ipairs(G.Resources or {}) do
+            for _, spelling in ipairs(spellingsOf(candidate)) do
+                if spelling == name then
+                    watched = true
+                    break
+                end
+            end
+            if watched then break end
         end
     end
-    AddEventHandler('onResourceStart', dropCollection)
-    AddEventHandler('onResourceStop', dropCollection)
+    if not watched then return end
+
+    refreshSystem()
+    gcolCache, gcolAt   = nil, 0
+    qsCache, qsParsed   = nil, false
+    discoveredCache, discoveredResolved = nil, false
+    columnCache = {}
 end
+AddEventHandler('onResourceStart', garageResourceChanged)
+AddEventHandler('onResourceStop', garageResourceChanged)
 
 ---op-garages' record for a garage index: its collection first, then the per-garage export for
 ---builds whose collection export is missing. A collection entry is only trusted when its own
@@ -964,6 +995,7 @@ function garages.activeSystem() return ACTIVE end
 ---@return table[] vehicles (empty when disabled / no character / table missing)
 function garages.list(source)
     if not G.Enabled then return {} end
+    if not ACTIVE then refreshSystem() end
 
     local id = player.getRealIdentifier(source)
     if not id then return {} end

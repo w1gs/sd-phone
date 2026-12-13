@@ -100,12 +100,25 @@ local function normalizeHandle(raw)
     return (raw:lower():gsub('[^a-z0-9_]', ''))
 end
 
----Cleans a client-supplied image list into at most three distinct gallery-owned URLs, or nil.
+---Cleans a client-supplied image list into at most three distinct URLs, or nil.
+---Each entry must be a gallery photo the caller owns, or an HTTPS GIPHY asset.
 ---@param cid string caller's framework character id
 ---@param raw any
 ---@return string[]|nil
 local function sanitizeImages(cid, raw)
-    local out = mediaGuard.photos(cid, raw, 3)
+    if type(raw) ~= 'table' then return nil end
+    local out, seen = {}, {}
+    -- [VANGUARD] The GIF button sends a giphy.com URL through this list. A gallery-only
+    -- filter drops it, so the post is saved with no picture.
+    local scan = math.min(#raw, 64)
+    for i = 1, scan do
+        local url = mediaGuard.photo(cid, raw[i]) or mediaGuard.giphy(raw[i])
+        if url and not seen[url] then
+            seen[url] = true
+            out[#out + 1] = url
+            if #out >= 3 then break end
+        end
+    end
     if #out == 0 then return nil end
     return out
 end
@@ -301,9 +314,9 @@ function actions.register(source, payload)
     local bio = trimmed(payload.bio) or ''
     if #bio > birdyCfg.MaxBioLength then return fail('birdy.bioTooLong', 'Bio is too long') end
 
-    if not trimmed(payload.email) or trimmed(payload.email) == '' then
-        return fail('birdy.emailRequiredSoCanRecover', 'Email is required so you can recover the account')
-    end
+    -- [VANGUARD] Recovery email and phone are optional. A blank pair is stored as none.
+    local email = trimmed(payload.email)
+    local phone = trimmed(payload.phone)
 
     if store.getProfileByHandle(handle) or acctStore.getAccount('birdy', handle) then
         return fail('birdy.usernameTaken', 'That username is taken')
@@ -311,7 +324,7 @@ function actions.register(source, payload)
 
     local acctRes = acctActions.createAccount('birdy', {
         username = handle, password = password, name = name,
-        email = payload.email, phone = payload.phone,
+        email = email, phone = phone,
     }, cid)
     if not acctRes.success then return acctRes end
 
