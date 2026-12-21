@@ -13,7 +13,7 @@ import { useDeeplinkTarget } from '@/shell/deeplink';
 import { AccountSwitcher } from '@/shared/AccountSwitcher';
 import { AppAuth } from '@/shared/AppAuth';
 import { AlertDialog } from '@/ui/AlertDialog';
-import { MAIL_DOMAIN, accountsConfirmReset, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
+import { accountsConfirmReset, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
 import { signOutAllForApp } from '@/shared/signOutAll';
 import { logOutOrSwitch, switchTargetLabel } from '@/shared/logOutOrSwitch';
 import { toggleReactionLocal } from '@/shared/chat/messagesApi';
@@ -417,8 +417,6 @@ export function Birdy({ onClose }: { onClose: () => void }) {
                     { key: 'username', label: t('squawk.username', 'Username') },
                     { key: 'name',     label: t('squawk.name', 'Name') },
                     { key: 'password', label: t('squawk.password', 'Password'), type: 'password' },
-                    { key: 'email',    label: t('squawk.email', 'Email'), suffix: `@${MAIL_DOMAIN}`, createOnly: true },
-                    { key: 'phone',    label: t('squawk.phone', 'Phone'), type: 'tel',   createOnly: true },
                     { key: 'bio',      label: t('squawk.bio', 'Bio'), createOnly: true, optional: true },
                 ]}
                 onSubmit={async (mode, vals) => {

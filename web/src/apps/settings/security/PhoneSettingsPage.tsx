@@ -22,7 +22,7 @@ export function PhoneSettingsPage({ onBack }: { onBack: () => void }) {
     useEffect(() => { void load(); }, [load]);
     const hideNumber = useStreamerHidden('number');
     const number = hideNumber ? HIDDEN_TEXT : (myNumber ? formatPhone(myNumber) : '—');
-    const { callerId, setCallerId } = useTheme('callerId', 'setCallerId');
+    const { callerId, setCallerId, readReceipts, setReadReceipts } = useTheme('callerId', 'setCallerId', 'readReceipts', 'setReadReceipts');
     const [copied,       setCopied]       = useState(false);
     const [showBlocked,  setShowBlocked]  = useState(false);
 
@@ -79,6 +79,16 @@ export function PhoneSettingsPage({ onBack }: { onBack: () => void }) {
                     </span>
                     <ChevronRight className="h-[17px] w-[17px] shrink-0 text-ios-gray3" strokeWidth={2.5} />
                 </button>
+            </ListGroup>
+
+            <ListGroup footer={readReceipts
+                ? undefined
+                : t('settings.readReceiptsOffFooter', 'People you message will not see when you have read their messages.')}>
+                <ToggleRow
+                    label={t('settings.sendReadReceipts', 'Send Read Receipts')}
+                    on={readReceipts}
+                    onToggle={() => setReadReceipts(!readReceipts)}
+                />
             </ListGroup>
 
         </SubPage>

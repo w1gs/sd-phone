@@ -33,6 +33,7 @@ interface Props {
 
 type Stage = 'language' | 'pin' | 'face' | 'theme' | 'wallpaper' | 'overview' | 'done';
 
+const SETUP_ACCENT = '#cde6ff';
 const STAGE_ORDER: Stage[] = ['language', 'pin', 'face', 'theme', 'wallpaper', 'overview', 'done'];
 
 export function SetupFlow({ onDone, onHelloChange }: Props) {
@@ -85,10 +86,10 @@ export function SetupFlow({ onDone, onHelloChange }: Props) {
             <svg width="0" height="0" aria-hidden className="absolute">
                 <defs>
                     <linearGradient id="setup-icon-grad" gradientUnits="userSpaceOnUse" x1="2" y1="1" x2="22" y2="23">
-                        <stop offset="0%"   stopColor="#F6DC55" />
-                        <stop offset="38%"  stopColor="#86D98F" />
-                        <stop offset="68%"  stopColor="#54CFC9" />
-                        <stop offset="100%" stopColor="#48C2EE" />
+                        <stop offset="0%"   stopColor={SETUP_ACCENT} />
+                        <stop offset="38%"  stopColor={SETUP_ACCENT} />
+                        <stop offset="68%"  stopColor={SETUP_ACCENT} />
+                        <stop offset="100%" stopColor={SETUP_ACCENT} />
                     </linearGradient>
                 </defs>
             </svg>
@@ -355,7 +356,7 @@ function CheckBadge() {
         return {
             dx: Math.round(Math.cos(a) * dist),
             dy: Math.round(Math.sin(a) * dist),
-            color: i % 2 ? '#54CFC9' : '#F6DC55',
+            color: SETUP_ACCENT,
             delay: 0.16 + (i % 3) * 0.045,
         };
     });
@@ -363,10 +364,10 @@ function CheckBadge() {
         <div className="relative">
             <div
                 className="pointer-events-none absolute -inset-8 -z-10 rounded-full"
-                style={{ background: 'radial-gradient(closest-side, rgba(84,207,201,0.30), transparent)' }}
+                style={{ background: 'radial-gradient(closest-side, rgba(205,230,255,0.55), transparent)' }}
             />
 
-            <span className="animate-done-ripple pointer-events-none absolute left-1/2 top-1/2 h-[106px] w-[106px] rounded-full border-2 border-[#54CFC9]" />
+            <span className="animate-done-ripple pointer-events-none absolute left-1/2 top-1/2 h-[106px] w-[106px] rounded-full border-2 border-[#cde6ff]" />
 
             {sparkles.map((s, i) => (
                 <span
@@ -379,10 +380,10 @@ function CheckBadge() {
             <svg width={106} height={106} viewBox="0 0 106 106" aria-hidden className="relative" style={{ overflow: 'visible' }}>
                 <defs>
                     <linearGradient id="done-brand" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%"   stopColor="#F6DC55" />
-                        <stop offset="38%"  stopColor="#86D98F" />
-                        <stop offset="68%"  stopColor="#54CFC9" />
-                        <stop offset="100%" stopColor="#48C2EE" />
+                        <stop offset="0%"   stopColor={SETUP_ACCENT} />
+                        <stop offset="38%"  stopColor={SETUP_ACCENT} />
+                        <stop offset="68%"  stopColor={SETUP_ACCENT} />
+                        <stop offset="100%" stopColor={SETUP_ACCENT} />
                     </linearGradient>
                 </defs>
                 <circle cx="53" cy="53" r="50" fill="url(#done-brand)" className="animate-done-pop" style={{ transformOrigin: 'center' }} />
@@ -665,10 +666,10 @@ function ThemeCircle() {
                     <stop offset="100%" stopColor="#D8D8DC" />
                 </linearGradient>
                 <linearGradient id="theme-brand" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%"   stopColor="#F6DC55" />
-                    <stop offset="38%"  stopColor="#86D98F" />
-                    <stop offset="68%"  stopColor="#54CFC9" />
-                    <stop offset="100%" stopColor="#48C2EE" />
+                    <stop offset="0%"   stopColor={SETUP_ACCENT} />
+                    <stop offset="38%"  stopColor={SETUP_ACCENT} />
+                    <stop offset="68%"  stopColor={SETUP_ACCENT} />
+                    <stop offset="100%" stopColor={SETUP_ACCENT} />
                 </linearGradient>
             </defs>
             <circle cx="31" cy="31" r="26" fill="url(#theme-light)" stroke="url(#theme-brand)" strokeWidth="2.2" />

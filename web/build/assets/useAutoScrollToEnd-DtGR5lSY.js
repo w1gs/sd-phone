@@ -1,1 +1,0 @@
-import{hu as e,vu as t}from"./index-CAcQ0cLm.js";var n=t(e(),1);function r(e,t,r=!0){(0,n.useLayoutEffect)(()=>{if(!r)return;let t=e.current;t&&(t.scrollTop=t.scrollHeight)},[e,t,r])}export{r as t};

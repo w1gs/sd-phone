@@ -491,10 +491,9 @@ export function Camera({ onClose, onLandscapeChange, onOpenApp, photoOnly = fals
                 }
             } catch {}
 
-            if (!(await uploadViaServer(image, 'sd-phone:camera:httpSlot', { kind: 'photo' }))) {
-                const res = await apiCall<void>('sd-phone:camera:capture', { image });
-                if (!res.success) { setPending(false); return; }
-            }
+            // Vanguard uses the latent capture event for photos when direct upload is unavailable.
+            const res = await apiCall<void>('sd-phone:camera:capture', { image });
+            if (!res.success) { setPending(false); return; }
 
             captureTimer.current = setTimeout(() => setPending(false), CAPTURE_TIMEOUT_MS);
         } catch {
@@ -792,7 +791,7 @@ export function Camera({ onClose, onLandscapeChange, onOpenApp, photoOnly = fals
                             />
                         </svg>
                         <span className="text-[14px] font-medium text-white/90">
-                            {t('camera.uploading', 'Uploading…')}
+                            {t('camera.uploading', 'Saving…')}
                         </span>
                     </div>
                     <div

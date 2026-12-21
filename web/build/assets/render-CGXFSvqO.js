@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./GameRender-DHWREetR.js","./crop-CrEs569w.js"])))=>i.map(i=>d[i]);
-import{Gl as e,Wl as t,ql as n}from"./index-CAcQ0cLm.js";var r=null,i=[`off`,`probe`,`force`];async function a(){let t=(await e(`sd-phone:render:gameViewMode`).catch(()=>null))?.mode;return t&&i.includes(t)?t:`off`}function o(){return n?(r||=Promise.all([t(()=>import(`./GameRender-DHWREetR.js`),__vite__mapDeps([0,1]),import.meta.url),a()]).then(([e,t])=>new e.GameRender(t)).catch(()=>null),r):Promise.resolve(null)}export{o as t};

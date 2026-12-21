@@ -675,14 +675,28 @@ function actions.suggestCode(source, payload)
     return ok({})
 end
 
+---Ends every sign-in on an account whose password just changed except keepCid's. It has to run
+---before the vault sync, which hands the new password to whoever is still signed in. Mail keeps
+---its sign-ins in its own tables.
+---@param app string account app key
+---@param acc table account row
+---@param keepCid? string the character who changed it; nil ends every sign-in
+local function signOutOthers(app, acc, keepCid)
+    if app == 'mail' then
+        mailStore.keepOnlySession(acc.username, keepCid)
+    else
+        store.clearOtherSessions(app, acc.id, keepCid)
+    end
+end
+
 ---Redeems a reset code and sets a new password, enforcing expiry and attempt limits, deleting
----the code on success, and syncing the vault copies. Mail's own credential column is cleared
----rather than rewritten: the engine account holds the password, and that column only ever held
----the old in-file digest, which is cheap to crack.
----@param _ number player server id
+---the code on success, signing every other character out of the account and syncing the vault
+---copies. Mail's own credential column is cleared rather than rewritten: the engine account holds
+---the password, and that column only ever held the old in-file digest, which is cheap to crack.
+---@param source number player server id
 ---@param payload { app: string, identity: string, code: string, password: string }|nil
 ---@return table envelope
-function actions.confirmReset(_, payload)
+function actions.confirmReset(source, payload)
     payload = payload or {}
     local app = payload.app
     if not ALL_APPS[app] then return fail('accounts.unknownApp', 'Unknown app') end
@@ -705,15 +719,17 @@ function actions.confirmReset(_, payload)
 
     local password, pr = validPassword(payload.password); if not password then return pr end
 
+    local resetter = player.getIdentifier(source)
     store.setPassword(acc.id, store.hashPassword(password))
     if app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    store.syncVaultPassword(app, acc.username, password)
+    signOutOthers(app, acc, resetter)
+    store.syncVaultPassword(app, acc.username, password, acc.id, resetter)
     resetCodes[key] = nil
     return ok()
 end
 
----Changes an account's password using the current password, syncing the saved Passwords-app
----copies and clearing mail's old credential column the way confirmReset does.
+---Changes an account's password using the current password. Like confirmReset, it signs every
+---other character out, syncs the saved Passwords-app copies and clears mail's old credential column.
 ---@param source number player server id
 ---@param payload { app?: string, identity?: string, currentPassword?: string, newPassword?: string }
 ---@return table envelope
@@ -741,7 +757,8 @@ function actions.changePassword(source, payload)
     local password, pr = validPassword(payload.newPassword); if not password then return pr end
     store.setPassword(acc.id, store.hashPassword(password))
     if app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    store.syncVaultPassword(app, acc.username, password)
+    signOutOthers(app, acc, cid)
+    store.syncVaultPassword(app, acc.username, password, acc.id, cid)
     return ok()
 end
 

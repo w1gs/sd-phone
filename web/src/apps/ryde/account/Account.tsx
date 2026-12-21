@@ -9,7 +9,7 @@ import { AlertDialog } from '@/ui/AlertDialog';
 import { ListGroup } from '@/ui/ListGroup';
 import { t } from '@/i18n';
 import {
-    MAIL_DOMAIN, accountsConfirmReset, accountsLogin, accountsLogout,
+    accountsConfirmReset, accountsLogin, accountsLogout,
     accountsMe, accountsMyEmail, accountsMyNumber, accountsRegister, accountsRequestReset,
     accountsSavePassword, accountsSavedLogin, accountsSignInOptions, accountsSuggestCode, accountsSwitch,
     type SwitchableAccount,
@@ -77,8 +77,6 @@ export function Account({ onClose }: { onClose: () => void }) {
                     { key: 'username', label: t('ryde.fieldUsername', 'Username') },
                     { key: 'name',     label: t('ryde.fieldName', 'Name') },
                     { key: 'password', label: t('ryde.fieldPassword', 'Password'), type: 'password' },
-                    { key: 'email',    label: t('ryde.fieldEmail', 'Email'), suffix: `@${MAIL_DOMAIN}`, createOnly: true },
-                    { key: 'phone',    label: t('ryde.fieldPhone', 'Phone'), type: 'tel', createOnly: true },
                 ]}
                 onSubmit={async (mode, vals) => {
                     const r = mode === 'create'

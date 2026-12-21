@@ -14,7 +14,7 @@ import { useAppAuth } from '@/hooks/useAppAuth';
 import { AlertDialog } from '@/ui/AlertDialog';
 import { AppAuth } from '@/shared/AppAuth';
 import { AccountSwitcher } from '@/shared/AccountSwitcher';
-import { MAIL_DOMAIN, accountsConfirmReset, accountsLogin, accountsLogout, accountsMe, accountsRegister, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
+import { accountsConfirmReset, accountsLogin, accountsLogout, accountsMe, accountsRegister, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
 import { signOutAllForApp } from '@/shared/signOutAll';
 import { t } from '@/i18n';
 import { SlideOver } from '@/ui/SlideOver';
@@ -235,8 +235,6 @@ export function Vibez({ onClose: _onClose }: { onClose: () => void }) {
                     { key: 'username', label: t('vibez.username', 'Username') },
                     { key: 'name',     label: t('vibez.name', 'Name') },
                     { key: 'password', label: t('vibez.password', 'Password'), type: 'password' },
-                    { key: 'email',    label: t('vibez.email', 'Email'), suffix: `@${MAIL_DOMAIN}`, createOnly: true },
-                    { key: 'phone',    label: t('vibez.phone', 'Phone'), type: 'tel',   createOnly: true },
                 ]}
                 onSubmit={(mode, vals) => (mode === 'create' ? accountsRegister('vibez', vals) : accountsLogin('vibez', vals))}
                 onAuthed={() => {

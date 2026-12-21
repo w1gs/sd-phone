@@ -81,7 +81,8 @@ export function placedSticker(id: string, p: Partial<StickerPlace>): Sticker {
     return out;
 }
 
-export const stickersOf = (d: Design | null | false | undefined): Sticker[] => (d && Array.isArray(d.stickers) ? d.stickers : []);
+// Vanguard's prop pack has no sticker models. Ignore old sticker data in saved designs too.
+export const stickersOf = (_design: Design | null | false | undefined): Sticker[] => [];
 
 /** Where an added sticker goes: the usual spot, else the first of a few spots a sticker's width
  *  apart (across the lower back first, then up it) that no sticker covers yet (no centre within
@@ -217,7 +218,7 @@ export function styleAllows(catalog: Catalog, styleId: string): { pattern: boole
     const style = catalog.styles.find(s => s.id === styleId);
     const open = !!style?.open;
     const pocket = !!style?.pocket;
-    return { pattern: !open, accessory: !open && !pocket, sticker: !open && !pocket };
+    return { pattern: !open, accessory: !open && !pocket, sticker: false };
 }
 
 /** Rebuilds a design with only what its style can carry, the way the server will store it. */
@@ -316,7 +317,6 @@ export function randomDesign(catalog: Catalog): Design {
     if (Math.random() < 0.65 && catalog.patterns.length) { d.pattern = pick(catalog.patterns).id; d.patternColor = row(); }
     if (Math.random() < 0.4 && catalog.accessories.length) { d.accessory = pick(catalog.accessories).id; d.accessoryColor = row(); }
     if (Math.random() < 0.45 && catalog.charms.length) { d.charm = pick(catalog.charms).id; d.charmColor = row(); }
-    if (Math.random() < 0.5 && catalog.stickers.length) d.stickers = [{ id: pick(catalog.stickers).id }];
     return cleanDesign(catalog, d);
 }
 
@@ -347,17 +347,7 @@ function devCatalog(): Catalog {
         accessories: priced(['grip', 'ring', 'loop'], 90, { ring: 110 }),
         charms: priced(['lanyard', 'pearls', 'beads', 'star', 'heart', 'moon', 'bolt', 'gem', 'dice',
             'bell', 'coin', 'tag', 'pompom', 'tassel'], 75, { lanyard: 60 }),
-        stickers: [
-            ...priced(['star', 'heart', 'skull', 'flame', 'zap', 'smile', 'crown', 'ghost',
-                'rocket', 'music', 'gamepad_2', 'paw_print', 'moon', 'sun', 'cherry', 'gem'], 25)
-                .map(s => ({ ...s, group: 'icons' as const })),
-            ...priced(['sprunk', 'pisswasser', 'ammunation', 'lscustoms', 'weazel', 'binco', 'ponsonbys',
-                'suburban', 'bleeter', 'eyefind', 'whiz', 'fruit', 'maibatsu', 'vapid', 'ubermacht', 'brute',
-                'ron', 'bf', 'betta', 'tinkle', 'badger', 'cnt', 'schyster', 'shark', 'hvy', 'ltd', 'crevis',
-                'bittersweet', 'vomfeuer', 'shrewsbury', 'peckerwood', 'zit'], 25)
-                .map(s => ({ ...s, group: 'brands' as const })),
-        ],
-        photoPrice: 150,
+        stickers: [],
     };
 }
 
@@ -412,7 +402,6 @@ function devState(): DevState {
             { style: 'leather', color: 4, charm: 'heart', charmColor: 17 },
             {
                 style: 'rugged', color: 9, pattern: 'camo', patternColor: 30, accessory: 'ring', accessoryColor: 6,
-                stickers: [{ id: 'skull' }, { id: 'star', x: 15, z: -26, turn: 20, size: 16 }, { id: 'sprunk', x: -12, z: 12, turn: -15 }],
             },
         ];
         dev = {
@@ -444,8 +433,7 @@ function readCatalog(c: Partial<Catalog> | undefined): Catalog {
         patterns:    list(c?.patterns),
         accessories: list(c?.accessories),
         charms:      list(c?.charms),
-        stickers:    list(c?.stickers),
-        photoPrice:  typeof c?.photoPrice === 'number' ? c.photoPrice : undefined,
+        stickers:    [],
     };
 }
 

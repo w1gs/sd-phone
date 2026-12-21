@@ -116,12 +116,17 @@ export function Photos({ onClose }: { onClose: () => void }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const refreshCounts = useCallback(() => {
+        void apiListPhotos(null, undefined, 1).then(page => { if (page.counts) setCounts(page.counts); });
+    }, []);
+
     useNuiEvent('sd-phone:photos:added', useCallback((photo: unknown) => {
         if (!photo || typeof photo !== 'object') return;
         const p = mapPhoto(photo as { id: string; url: string; createdAt: string | number });
         if (!p.id || !p.url) return;
         setPhotos(prev => (prev.some(x => x.id === p.id) ? prev : [p, ...prev]));
-    }, []));
+        refreshCounts();
+    }, [refreshCounts]));
 
     const refreshAlbums = useCallback(async () => {
         setAlbums(await apiListAlbums());
@@ -157,7 +162,9 @@ export function Photos({ onClose }: { onClose: () => void }) {
             const revert = (arr: Photo[]) => arr.map(p => (p.id === photo.id ? { ...p, favorite: photo.favorite } : p));
             setPhotos(revert);
             setCustomAlbumPhotos(revert);
+            return;
         }
+        refreshCounts();
     }
 
     async function favoritePhotos(ids: string[]) {
@@ -170,6 +177,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
         setCustomAlbumPhotos(apply);
         for (const id of ids) await apiSetFavorite(id, next);
         void refreshAlbums();
+        refreshCounts();
     }
 
     async function deletePhotos(ids: string[]) {
@@ -180,6 +188,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
         setPhotos(drop);
         setCustomAlbumPhotos(drop);
         void refreshAlbums();
+        refreshCounts();
     }
 
     async function addToAlbum(albumId: string, ids: string[]) {
@@ -269,7 +278,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
                             className={`flex h-full min-h-0 flex-col ${tab === 'gallery' ? 'animate-swipe-in-left' : 'hidden'}`}
                         >
                             {isEmpty ? (
-                                <EmptyState />
+                                <EmptyState onImport={canImport ? () => setImportOpen(true) : undefined} />
                             ) : (
                                 <GalleryTab
                                     photos={photos}
@@ -486,7 +495,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
     );
 }
 
-function EmptyState() {
+function EmptyState({ onImport }: { onImport?: () => void }) {
     return (
         <div className="flex h-full flex-col items-center justify-center px-10 pb-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-hairline/8">
@@ -496,6 +505,15 @@ function EmptyState() {
             <div className="mt-1 text-[13px] leading-snug text-black/55 dark:text-white/55">
                 {t('photos.emptyStateBody','Photos you take with the Camera app will appear here.')}
             </div>
+            {onImport && (
+                <button
+                    type="button"
+                    onClick={onImport}
+                    className="mt-5 rounded-full bg-black/[0.07] px-4 py-1.5 text-[15px] font-medium text-black/80 dark:bg-white/15 dark:text-white/85"
+                >
+                    {t('photos.importTitle', 'Import Photo')}
+                </button>
+            )}
         </div>
     );
 }

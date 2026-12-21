@@ -333,7 +333,6 @@ export function Mail({ onClose }: { onClose: () => void }) {
                     { key: 'email',    label: t('mail.fieldEmail', 'Email'), suffix: `@${MAIL_DOMAIN}` },
                     { key: 'name',     label: t('mail.fieldName', 'Name'), createOnly: true },
                     { key: 'password', label: t('mail.password', 'Password'), type: 'password' },
-                    { key: 'phone',    label: t('mail.fieldPhone', 'Phone'), type: 'tel', createOnly: true },
                 ]}
                 onSubmit={async (mode, vals) => {
                     const r = mode === 'create'

@@ -73,7 +73,7 @@ export function getSettingsGroups(): SettingsGroup[] {
         {
             id: 'phone-section',
             rows: [
-                { id: 'phone', icon: 'Phone', iconBg: '#34c759', label: t('settings.phone', 'Phone'), subtitle: t('settings.phoneSub', 'Caller ID, blocking and call privacy'), keywords: t('settings.keywords.phone', 'caller id, blocked, calls, block') },
+                { id: 'phone', icon: 'Phone', iconBg: '#34c759', label: t('settings.phone', 'Phone'), subtitle: t('settings.phoneSub', 'Caller ID, blocking, read receipts and privacy'), keywords: t('settings.keywords.phone', 'caller id, blocked, calls, block, read receipts') },
                 { id: 'sim',   icon: 'Antenna', iconBg: '#0a84ff', label: t('settings.simBackup', 'SIM & Backup'), subtitle: t('settings.simBackupSub', 'SIM card, number and cloud backup'), keywords: t('settings.keywords.sim', 'number, backup, cloud, restore') },
             ],
         },

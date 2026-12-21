@@ -394,7 +394,7 @@ html, body, #root {
 .animate-hello-hint { animation: hello-hint 2.4s ease-in-out infinite; }
 @keyframes hello-lift { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-100%); opacity: 0.4; } }
 .animate-hello-lift { animation: hello-lift 0.55s cubic-bezier(0.32,0.72,0,1) forwards; }
-.setup-icon-grad { stroke: url(#setup-icon-grad); }
+.setup-icon-grad { stroke: #cde6ff; }
 @keyframes hello-aurora-a {
     0%, 100% { transform: translate(-14%, -10%) scale(1);    }
     33%      { transform: translate(10%, 8%)    scale(1.2);  }

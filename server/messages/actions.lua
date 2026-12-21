@@ -192,7 +192,7 @@ local function serializeMessage(row, viewerNumber, viewerCid, reactionsByMid)
         body = row.body or '',
         kind = row.kind or 'text',
         ts   = (tonumber(row.created_at) or 0) * 1000,
-        read = (tonumber(row.is_read) or 0) == 1,
+        read = util.truthy(row.is_read),
     }
     if meta.gifUrl   then msg.gifUrl   = meta.gifUrl end
     if meta.amount   then msg.amount   = meta.amount end
@@ -425,7 +425,9 @@ function actions.list(source)
 end
 
 ---Full history for one conversation, with reactions. Fetched when the player opens a thread,
----since actions.list only carries each thread's last line. Read-only.
+---since actions.list only carries each thread's last line. Marks the thread read before loading it:
+---the app sends markRead and this fetch together, and rows read before that UPDATE lands would put
+---the unread dot back.
 ---@param source number
 ---@param payload { id: string }|nil
 ---@return table result { success, data = { conversation } }
@@ -439,6 +441,7 @@ function actions.thread(source, payload)
 
     local myNumber   = digits(settings.ensurePhoneNumber(cid) or '')
     local contactMap = contactMapFor(cid)
+    store.markThreadRead(cid, conversation)
     local rows       = store.threadMessages(cid, conversation, cfg.MessagesPerThread)
 
     return ok({ conversation = buildConversation(cid, myNumber, conversation, rows, contactMap) })
@@ -475,8 +478,12 @@ end
 ---@param ts number
 ---@param mid string shared logical message id stamped on both copies
 ---@return table
+---@return string? conversation the stored number the thread was filed under, which differs from
+---`target` when it was dialed the way a format displays it (store.resolveNumber)
 local function sendDirect(source, cid, myNumber, target, kind, body, meta, ts, mid)
     if target == '' or #target > 48 then return fail('messages.noRecipient', 'No recipient') end
+    local targetCid
+    target, targetCid = settings.resolveNumber(target)
     if target == myNumber then return fail('messages.canTMessageYourself', 'You can\'t message yourself') end
 
     -- pruneThread caps rows per thread, so a fresh destination number each time is unbounded
@@ -489,7 +496,6 @@ local function sendDirect(source, cid, myNumber, target, kind, body, meta, ts, m
     store.insertMessage(outId, mid, cid, target, myNumber, 'outgoing', kind, body, meta, true, ts)
     trimThread(cid, target)
 
-    local targetCid = settings.getCitizenByNumber(target)
     local inId, withheld, targetSrc
     if not targetCid then
         queueForNumber(target, mid, myNumber, kind, body, meta, ts)
@@ -549,7 +555,7 @@ local function sendDirect(source, cid, myNumber, target, kind, body, meta, ts, m
         timestamp       = ts,
     })
 
-    return ok(buildMessage(outId, myNumber, kind, body, meta, ts, true, myNumber))
+    return ok(buildMessage(outId, myNumber, kind, body, meta, ts, true, myNumber)), target
 end
 
 ---Delivers a rich app-generated 1:1 message on a player's behalf (internal, module-to-module
@@ -565,8 +571,7 @@ function actions.appMessage(source, targetNumber, kind, body, meta)
     if not cid then return fail('messages.playerNotFound', 'Player not found') end
 
     local myNumber = digits(settings.ensurePhoneNumber(cid) or '')
-    local target   = digits(targetNumber)
-    local res = sendDirect(source, cid, myNumber, target, kind, trim(body), meta or {}, os.time(), store.newId())
+    local res, target = sendDirect(source, cid, myNumber, digits(targetNumber), kind, trim(body), meta or {}, os.time(), store.newId())
 
     if res.success and res.data then
         local contactMap = contactMapFor(cid)
@@ -840,7 +845,10 @@ function actions.send(source, payload)
     if isGroup then
         return sendGroup(source, cid, myNumber, conversation:sub(3), kind, body, meta, ts, mid)
     end
-    return sendDirect(source, cid, myNumber, digits(conversation), kind, body, meta, ts, mid)
+    local typed = digits(conversation)
+    local res, filed = sendDirect(source, cid, myNumber, typed, kind, body, meta, ts, mid)
+    if res.success and res.data and filed ~= typed then res.data.conversation = filed end
+    return res
 end
 
 ---Toggles one of the caller's reactions on a message (whitelist- and ownership-checked),

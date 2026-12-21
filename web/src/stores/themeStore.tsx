@@ -409,6 +409,8 @@ interface ThemeState {
     setHour24:         (on: boolean) => void;
     callerId:          boolean;
     setCallerId:       (on: boolean) => void;
+    readReceipts:      boolean;
+    setReadReceipts:   (on: boolean) => void;
     streamerMode:      boolean;
     setStreamerMode:   (on: boolean) => void;
     streamerHide:      StreamerHide;
@@ -531,6 +533,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     rotationLock: false,
     hour24: false,
     callerId: true,
+    readReceipts: true,
     streamerMode: false,
     streamerHide: { ...STREAMER_HIDE_ALL },
     gameTime: isFiveM ? false : loadGameTimeLocal(),
@@ -791,6 +794,10 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
         set({ callerId: on });
         void fetchNui('sd-phone:settings:setCallerId', { on }).catch(() => {});
     },
+    setReadReceipts: (on) => {
+        set({ readReceipts: on });
+        void fetchNui('sd-phone:settings:setReadReceipts', { on }).catch(() => {});
+    },
     setStreamerMode: (on) => {
         set({ streamerMode: on });
         void fetchNui('sd-phone:settings:setStreamerMode', { on }).catch(() => {});
@@ -908,6 +915,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
             rotationLock: false,
             hour24: false,
             callerId: true,
+            readReceipts: true,
             streamerMode: false,
             streamerHide: { ...STREAMER_HIDE_ALL },
             gameTime: false,
@@ -965,7 +973,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
             }
         };
         const keyAtRequest = wallpaperProfileKey;
-        void fetchNui<{ data?: { ringtone?: string; notificationTone?: string; customRingtones?: CustomTone[]; customNotificationTones?: CustomTone[]; airplaneMode?: boolean; focus?: boolean; rotationLock?: boolean; hour24?: boolean; callerId?: boolean; streamerMode?: boolean; streamerHide?: unknown; gameTime?: boolean; reopenApp?: boolean; setupDone?: boolean; lockClock?: Partial<LockClock>; passcode?: string | null; faceId?: boolean; wallpaper?: string; wallpaperHome?: string; blurLock?: boolean; blurHome?: boolean; islandPet?: string; customWallpapers?: string[]; chatTextScale?: number; motion?: number; boldText?: boolean; textScale?: number; homeDensity?: string; homeIconScale?: number; appLabels?: Record<string, string>; phoneScale?: number; brightness?: number; phoneAlign?: string; phoneTilt?: { turn?: number; lean?: number }; dockStyle?: string; openAnim?: string; wallpaperParallax?: boolean; ringtoneVol?: number; callVol?: number; theme?: string; darkTheme?: string; lightTheme?: string; accent?: string; shell?: string; shellChoice?: boolean; shellsAllowed?: unknown[]; customPalettes?: unknown; iconTheme?: string; showAppNames?: boolean; customIconThemes?: unknown } }>('sd-phone:settings:get')
+        void fetchNui<{ data?: { ringtone?: string; notificationTone?: string; customRingtones?: CustomTone[]; customNotificationTones?: CustomTone[]; airplaneMode?: boolean; focus?: boolean; rotationLock?: boolean; hour24?: boolean; callerId?: boolean; readReceipts?: boolean; streamerMode?: boolean; streamerHide?: unknown; gameTime?: boolean; reopenApp?: boolean; setupDone?: boolean; lockClock?: Partial<LockClock>; passcode?: string | null; faceId?: boolean; wallpaper?: string; wallpaperHome?: string; blurLock?: boolean; blurHome?: boolean; islandPet?: string; customWallpapers?: string[]; chatTextScale?: number; motion?: number; boldText?: boolean; textScale?: number; homeDensity?: string; homeIconScale?: number; appLabels?: Record<string, string>; phoneScale?: number; brightness?: number; phoneAlign?: string; phoneTilt?: { turn?: number; lean?: number }; dockStyle?: string; openAnim?: string; wallpaperParallax?: boolean; ringtoneVol?: number; callVol?: number; theme?: string; darkTheme?: string; lightTheme?: string; accent?: string; shell?: string; shellChoice?: boolean; shellsAllowed?: unknown[]; customPalettes?: unknown; iconTheme?: string; showAppNames?: boolean; customIconThemes?: unknown } }>('sd-phone:settings:get')
             .then(res => {
                 if (!res?.data) { retry(); return; }
                 const d = res.data;
@@ -988,6 +996,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
                 patch.rotationLock = d.rotationLock === true;
                 if (typeof d.hour24 === 'boolean') patch.hour24 = d.hour24;
                 if (typeof d.callerId === 'boolean') patch.callerId = d.callerId;
+                if (typeof d.readReceipts === 'boolean') patch.readReceipts = d.readReceipts;
                 if (typeof d.streamerMode === 'boolean') patch.streamerMode = d.streamerMode;
                 patch.streamerHide = normalizeStreamerHide(d.streamerHide);
                 if (typeof d.gameTime === 'boolean') patch.gameTime = d.gameTime;

@@ -1,1 +1,0 @@
-import{is as e}from"./index-CAcQ0cLm.js";var t=e();function n({size:e=28,className:n=``}){return(0,t.jsx)(`span`,{role:`status`,className:`inline-block animate-spin rounded-full border-[3px] border-black/15 border-t-black/50 dark:border-white/15 dark:border-t-white/60 ${n}`,style:{width:e,height:e}})}export{n as t};

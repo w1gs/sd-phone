@@ -19,7 +19,7 @@ type StickerTab = 'icons' | 'brands' | 'photo';
 export type Step = 'style' | 'colour' | PartKind;
 type ColourPart = 'pattern' | 'accessory' | 'charm';
 
-const STEPS: Step[] = ['style', 'colour', 'pattern', 'accessory', 'charm', 'sticker'];
+const STEPS: Step[] = ['style', 'colour', 'pattern', 'accessory', 'charm'];
 const STEP_ICON: Record<Step, LucideIcon> = {
     style: Smartphone, colour: Palette, pattern: Shapes, accessory: CircleDot, charm: Gem, sticker: Sticker,
 };

@@ -12,7 +12,7 @@ import { useAppAuth } from '@/hooks/useAppAuth';
 import { AppAuth } from '@/shared/AppAuth';
 import { AccountSwitcher } from '@/shared/AccountSwitcher';
 import { AlertDialog } from '@/ui/AlertDialog';
-import { MAIL_DOMAIN, accountsConfirmReset, accountsLogin, accountsLogout, accountsMe, accountsRegister, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
+import { accountsConfirmReset, accountsLogin, accountsLogout, accountsMe, accountsRegister, accountsRequestReset, accountsSavePassword, accountsSuggestCode, accountsSwitch } from '@/core/accountsApi';
 import { signOutAllForApp } from '@/shared/signOutAll';
 import { logOutOrSwitch, switchTargetLabel } from '@/shared/logOutOrSwitch';
 import { appendThreadMessage, patchThreadMessage, toggleReactionLocal } from '@/shared/chat/messagesApi';
@@ -289,8 +289,6 @@ export function Cherry({ onClose: _onClose }: { onClose: () => void }) {
                     { key: 'name',     label: t('cherry.name', 'Name') },
                     { key: 'age',      label: t('cherry.age', 'Age'), type: 'number' },
                     { key: 'password', label: t('cherry.password', 'Password'), type: 'password' },
-                    { key: 'email',    label: t('cherry.email', 'Email'), suffix: `@${MAIL_DOMAIN}`, createOnly: true },
-                    { key: 'phone',    label: t('cherry.phone', 'Phone'), type: 'tel',   createOnly: true },
                 ]}
                 onSubmit={async (mode, vals) => {
                     const res = mode === 'create' ? await accountsRegister('cherry', vals) : await accountsLogin('cherry', vals);
