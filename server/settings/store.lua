@@ -77,6 +77,7 @@ function store.ensureSchema()
             wallpaper_parallax TINYINT(1)  NULL,
             hour24             TINYINT(1)   NULL,
             caller_id          TINYINT(1)   NULL,
+            read_receipts      TINYINT(1)   NULL,
             streamer_mode      TINYINT(1)   NULL,
             streamer_hide      VARCHAR(255) NULL,
             reopen_app         TINYINT(1)   NULL,
@@ -504,7 +505,7 @@ end
 
 ---Finds the citizen who owns a given phone number, comparing raw digits on both sides; input
 ---with no digits returns nil. Read-only.
----@param number string phone number in any formatting
+---@param number string|number phone number in any formatting
 ---@return string|nil citizenid owner, nil if unowned
 function store.getCitizenByNumber(number)
     local digits = (tostring(number or ''):gsub('%D', ''))
@@ -1568,6 +1569,33 @@ function store.setCallerId(citizenid, on)
     ]], { citizenid, on == true and 1 or 0 })
 end
 
+---Returns true when this player sends read receipts, defaulting to true when the
+---read_receipts column is NULL. Same NULL handling as getCallerId: oxmysql maps a
+---NULL TINYINT(1) to false, so the query asks IS NULL separately.
+---@param citizenid string framework per-character id
+---@return boolean sendReadReceipts
+function store.getReadReceipts(citizenid)
+    if not citizenid or citizenid == '' then return true end
+    local row = MySQL.single.await(
+        'SELECT read_receipts, read_receipts IS NULL AS read_receipts_unset FROM phone_settings WHERE citizenid = ? AND device = ?',
+        { citizenid, 'phone' })
+    if row and not isTruthy(row.read_receipts_unset) then
+        return isTruthy(row.read_receipts)
+    end
+    return true
+end
+
+---Persists whether this player sends read receipts (upsert).
+---@param citizenid string framework per-character id
+---@param on boolean send read receipts
+function store.setReadReceipts(citizenid, on)
+    if not citizenid or citizenid == '' then return end
+    MySQL.update.await([[
+        INSERT INTO phone_settings (citizenid, device, read_receipts) VALUES (?, 'phone', ?)
+        ON DUPLICATE KEY UPDATE read_receipts = VALUES(read_receipts)
+    ]], { citizenid, on == true and 1 or 0 })
+end
+
 ---Returns true when a player has Streamer Mode on, defaulting to false. Read-only.
 ---@param citizenid string framework per-character id
 ---@return boolean streamerMode
@@ -2505,7 +2533,8 @@ function store.snapshot(citizenid, device)
         SELECT *,
                hour24             IS NULL AS hour24_unset,
                wallpaper_parallax IS NULL AS parallax_unset,
-               caller_id          IS NULL AS caller_id_unset
+               caller_id          IS NULL AS caller_id_unset,
+               read_receipts      IS NULL AS read_receipts_unset
         FROM phone_settings WHERE citizenid = ? AND device = ?
     ]], { citizenid, device })
 
@@ -2581,6 +2610,7 @@ function store.snapshot(citizenid, device)
         rotationLock     = row ~= nil and isTruthy(row.rotation_lock) or false,
         hour24           = hour24,
         callerId         = (row == nil or isTruthy(row.caller_id_unset)) and true or isTruthy(row.caller_id),
+        readReceipts     = (row == nil or isTruthy(row.read_receipts_unset)) and true or isTruthy(row.read_receipts),
         streamerMode     = row ~= nil and isTruthy(row.streamer_mode) or false,
         streamerHide     = row and decodeColumn(row.streamer_hide, nil) or nil,
         reopenApp        = row ~= nil and (row.reopen_app == true or tonumber(row.reopen_app) == 1),

@@ -249,12 +249,12 @@ local ADAPTERS = {}
 ---ps-housing: single `properties` table; entrance coords from the door_data JSON. Rent is upkeep
 ---on an owned property (`rent_balance` drains to zero over PS_HOUSING_RENT_DAYS, then the property
 ---is repossessed), so days-remaining is derived from the sale price rather than stored.
----@param _source number caller server id (unused - the table keys by citizenid)
+---@param _ number caller server id (unused - the table keys by citizenid)
 ---@param id string caller citizenid
 ---@return table[] homes
 local PS_HOUSING_RENT_DAYS = 60
 
-ADAPTERS['ps-housing'] = function(_source, id)
+ADAPTERS['ps-housing'] = function(_, id)
     local rows = dbQuery('SELECT * FROM `properties` WHERE `owner_citizenid` = ?', { id })
     if not rows then return {} end
     local out = {}
@@ -389,10 +389,10 @@ end
 ---vms_housing: single `houses` table; `owner` owns, `renter` rents, with an owner-only fallback
 ---query. Type comes from the GetProperty export, price from the `sale` column, and entrance
 ---coords from `metadata.enter` then `metadata.menu` so MLO interiors land on the right door.
----@param _source number caller server id (unused - the table keys by identifier)
+---@param _ number caller server id (unused - the table keys by identifier)
 ---@param id string caller identifier
 ---@return table[] homes
-ADAPTERS['vms_housing'] = function(_source, id)
+ADAPTERS.vms_housing = function(_, id)
     local rows = dbQuery('SELECT * FROM `houses` WHERE `owner` = ? OR `renter` = ?', { id, id })
                  or dbQuery('SELECT * FROM `houses` WHERE `owner` = ?', { id })
     if not rows then return {} end
@@ -419,7 +419,7 @@ end
 ---@param source number caller server id (the export keys on it)
 ---@param id string caller identifier (DB fallback)
 ---@return table[] homes
-ADAPTERS['rtx_housing'] = function(source, id)
+ADAPTERS.rtx_housing = function(source, id)
     local props
     local ok, res = pcall(function() return exports['rtx_housing']:GetPlayerOwnedProperties(source) end)
     if ok and type(res) == 'table' then props = res end
@@ -449,10 +449,10 @@ end
 
 ---bcs_housing - documented exports for owned homes; entrance coords + lock state come from
 ---GetHome(homeId)/isLocked per home.
----@param _source number caller server id (unused - the exports key by identifier)
+---@param _ number caller server id (unused - the exports key by identifier)
 ---@param id string caller identifier
 ---@return table[] homes
-ADAPTERS['bcs_housing'] = function(_source, id)
+ADAPTERS.bcs_housing = function(_, id)
     local props
     local ok, res = pcall(function() return exports.bcs_housing:GetOwnedHomes(id) end)
     if ok and type(res) == 'table' then props = res end
@@ -484,10 +484,10 @@ end
 
 ---tk_housing - documented export returns the identifier's properties (list only; no public
 ---coords/lock/keys API).
----@param _source number caller server id (unused - the export keys by identifier)
+---@param _ number caller server id (unused - the export keys by identifier)
 ---@param id string caller identifier
 ---@return table[] homes
-ADAPTERS['tk_housing'] = function(_source, id)
+ADAPTERS.tk_housing = function(_, id)
     local props
     local ok, res = pcall(function() return exports.tk_housing:getPropertiesByIdentifier(id) end)
     if ok and type(res) == 'table' then props = res end
@@ -563,7 +563,7 @@ end
 ---@param source number caller server id
 ---@param id string caller identifier
 ---@return table[] homes
-ADAPTERS['loaf_housing'] = function(source, id)
+ADAPTERS.loaf_housing = function(source, id)
     local props
     local ok, res = pcall(function() return exports['loaf_housing']:GetPlayerHouses(source) end)
     if ok and type(res) == 'table' then props = res end
@@ -598,7 +598,7 @@ end
 ---@param source number caller server id
 ---@param id string caller identifier
 ---@return table[] homes
-ADAPTERS['origen_housing'] = function(source, id)
+ADAPTERS.origen_housing = function(source, id)
     local props
     for _, attempt in ipairs({
         function() return exports['origen_housing']:GetPlayerProperties(source) end,
@@ -630,7 +630,7 @@ end
 ---@param source number caller server id
 ---@param id string caller citizenid
 ---@return table[] homes
-ADAPTERS['LNS_Housing'] = function(source, id)
+ADAPTERS.LNS_Housing = function(source, id)
     local ok, props = pcall(function() return exports.LNS_Housing:GetProperties() end)
     if not ok or type(props) ~= 'table' then return {} end
     local out = {}
@@ -689,7 +689,7 @@ end
 ---@param source number caller server id
 ---@param id string caller identifier (citizenid)
 ---@return table[] homes
-ADAPTERS['nolag_properties'] = function(source, id)
+ADAPTERS.nolag_properties = function(source, id)
     local props
     local ok, res = pcall(function() return exports.nolag_properties:GetAllProperties(id, 'user', true) end)
     if ok and type(res) == 'table' then props = res end
@@ -716,7 +716,7 @@ ADAPTERS['nolag_properties'] = function(source, id)
     return out
 end
 
-ADAPTERS['kartik-properties'] = function(source, id)
+ADAPTERS['kartik-properties'] = function(_, id)
     local ok, raw = pcall(function() return exports['kartik-properties']:GetPlayerHousingData(id) end)
     if not ok or type(raw) ~= 'table' then return {} end
     local out = {}
@@ -742,7 +742,7 @@ end
 ---@param source number caller server id (zone label lookup)
 ---@param id string caller citizenid
 ---@return table[] homes
-ADAPTERS['qbx_properties'] = function(source, id)
+ADAPTERS.qbx_properties = function(source, id)
     local rows = dbQuery(
         'SELECT `id`, `property_name`, `coords`, `price`, `interior`, `rent_interval` FROM `properties` WHERE `owner` = ?',
         { id }

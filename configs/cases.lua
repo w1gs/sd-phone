@@ -1,9 +1,8 @@
 -- Phone cases - a case is designed and bought at a case store in the world, where the player's own
 -- phone is shown in 3D and dressed as they choose. A case is a shell in one of seven styles and any
--- of 64 colours, and on top of it a pattern, something stuck on the back, a charm that hangs off the
--- corner and swings, and a sticker (an icon, a brand, or one of the player's own gallery photos),
--- each optional. Other players see it on the prop. The models come from sd-phone-props (sd_case_*);
--- with that resource missing or outdated the stores still sell cases, there is just nothing to see.
+-- of 64 colours, with an optional pattern, accessory and charm. Other players see the case.
+-- Vanguard's sd-phone-props omits all sticker models, including gallery photos.
+-- If sd-phone-props is missing, the stores still sell cases but cannot show them.
 --
 -- A bought case is an inventory item: use it and it is fitted to the phone you are using (the one
 -- you last took out). It then belongs to that phone: it is kept on the phone's own item, so it
@@ -33,21 +32,12 @@ return {
     CommandAlways = false,
     MaxOwned = 12,      -- only without items: designs a character can keep
 
-    -- Where cases are sold: by default outside two of the Digital Den electronics shops, whose own
-    -- interiors cannot be entered, and at the LifeInvader office's front doors. Each store is a clerk
-    -- to talk to (with a target resource) or a spot to stand on (without one), and a blip on the map.
-    -- The same clerks sell the phones themselves (configs/phonestore.lua), as a second option.
-    --   coords  where the clerk stands, and which way they face (the 4th number)
-    --   ped     the clerk's model; false for no clerk, just the spot
-    --   blip    false to leave this store off the map
+    -- Vespucci Digital Den, behind the second display. vrp_shops shop 5 handles phones and the blip.
+    -- client/casestore.lua subtracts 1.0 from Z when spawning the clerk on the 3.3739 floor.
     Stores = {
-       -- { name = 'Digital Den Little Seoul', coords = vec4(-658.85, -854.77, 24.51, 358.96), ped = 'a_m_y_hipster_02' },   -- Vespucci Boulevard and Palomino Avenue
-       -- { name = 'Digital Den Mirror Park',  coords = vec4(1137.70, -470.50, 66.64, 255.0), ped = 'a_f_y_hipster_02' },   -- Mirror Park Boulevard, at the shop's door
-       -- { name = 'LifeInvader',              coords = vec4(-1078.90, -260.75, 37.79, 207.8), ped = 'a_m_y_business_02' },  -- Rockford Hills, beside the office's front doors
+        { name = 'Digital Den', coords = vec4(-1234.9365, -1440.9953, 4.3739, 215.0), ped = 'a_f_y_hipster_02' },
     },
-    -- The stores' blip. `label` names a store that sells phones as well (configs/phonestore.lua);
-    -- `casesLabel` one that only sells cases.
-    Blip = { sprite = 459, colour = 47, scale = 0.7, label = 'Phone Store & Cases', casesLabel = 'Phone Cases' },   -- false for no blips at all
+    Blip = false,
     Radius = 8.0,       -- metres from a store's clerk within which a case can be bought
 
     -- The phone on show stands in a studio (sd_case_studio in sd-phone-props): a dark room with a
@@ -57,7 +47,7 @@ return {
     Studio = false,
 
     -- What each part costs. A case's price is its style plus every extra it carries; colours are
-    -- free. Give Pattern, Accessory, Charm or Sticker one number for all of them, or a table by
+    -- free. Give Pattern, Accessory or Charm one number for all of them, or a table by
     -- name with `default` for the rest: Pattern = { default = 120, carbon = 250 }.
     Prices = {
         Style = {
@@ -65,15 +55,13 @@ return {
             gloss   = 200,   -- the same shell, polished
             fabric  = 300,   -- woven cloth
             leather = 450,   -- pebbled leather
-            wallet  = 600,   -- leather with a card pocket (no accessory or sticker on it)
+            wallet  = 600,   -- leather with a card pocket (no accessory on it)
             rugged  = 500,   -- a thick rubber bumper case
             bumper  = 350,   -- a metal frame only: the back of the phone stays bare
         },
         Pattern   = 120,
         Accessory = { default = 90, ring = 110 },
         Charm     = { default = 75, lanyard = 60, pearls = 140, beads = 90 },
-        Sticker   = 25,
-        Photo     = 150,    -- a sticker made from one of the player's own gallery photos
     },
 
     -- Frame colours that already come in a case and so cannot take another. The props for these

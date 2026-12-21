@@ -79,7 +79,6 @@ local wallSeq = 0
 local VIEWS <const> = {
     body      = { yaw = 30.0, pitch = 0.0,  dist = 0.58, drop = 0.0 },
     accessory = { yaw = 14.0, pitch = 0.0,  dist = 0.44, drop = 0.0 },
-    sticker   = { yaw = 10.0, pitch = 0.0,  dist = 0.42, drop = 0.0 },
     charm     = { yaw = 28.0, pitch = -6.0, dist = 0.52, drop = 0.07 },
     trim      = { yaw = 24.0, pitch = 0.0,  dist = 0.38, drop = -0.035 },
 }

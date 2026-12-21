@@ -1,10 +1,12 @@
 ---@type table Detected voice backend (bridge.shared.voice): resource name + API dialect.
 local backend = require 'bridge.shared.voice'
 
----@type string|nil Resource exports are invoked on.
-local RESOURCE = backend.resource
----@type string|nil API dialect: 'pma-voice' or 'saltychat'.
-local PROVIDER = backend.provider
+---Resource name and dialect. Resolved on use: the phone starts before the voice script, so a
+---snapshot taken at require time is nil and every call stays silent.
+---@return string|nil resource, string|nil provider
+local function voiceBackend()
+    return backend.resolve()
+end
 
 ---@type table Module table; the table returned at end of file. One API over the supported voice
 ---scripts for call membership and speakerphone.
@@ -20,13 +22,19 @@ local inCall = {}
 
 ---Detected API dialect ('pma-voice' | 'saltychat'), or nil. Read-only.
 ---@return string|nil
-function voice.provider() return PROVIDER end
+function voice.provider()
+    local _, provider = voiceBackend()
+    return provider
+end
 
 ---Whether the backend has a real speakerphone of its own (SaltyChat, and AI Core's ai-voice, which
 ---speaks the pma-voice dialect). When false the caller has to build one, which is what the
 ---proximity sweep in server/calls/actions.lua is for.
 ---@return boolean
-function voice.nativeSpeaker() return PROVIDER == 'saltychat' or RESOURCE == 'ai-voice' end
+function voice.nativeSpeaker()
+    local resource, provider = voiceBackend()
+    return provider == 'saltychat' or resource == 'ai-voice'
+end
 
 ---Moves a player in or out of a call channel. Channel 0 leaves.
 ---
@@ -36,27 +44,28 @@ function voice.nativeSpeaker() return PROVIDER == 'saltychat' or RESOURCE == 'ai
 ---@param channel number 0 to leave
 ---@return boolean handled
 function voice.setPlayerCall(src, channel)
-    if not RESOURCE then return false end
+    local resource, provider = voiceBackend()
+    if not resource then return false end
     channel = math.floor(tonumber(channel) or 0)
 
-    if PROVIDER == 'saltychat' then
+    if provider == 'saltychat' then
         local previous = inCall[src]
         if channel <= 0 then
             if not previous then return true end
             inCall[src] = nil
-            return pcall(function() exports[RESOURCE]:RemovePlayerFromCall(previous, src) end)
+            return pcall(function() exports[resource]:RemovePlayerFromCall(previous, src) end)
         end
 
         local identifier = tostring(channel)
         if previous == identifier then return true end
         if previous then
-            pcall(function() exports[RESOURCE]:RemovePlayerFromCall(previous, src) end)
+            pcall(function() exports[resource]:RemovePlayerFromCall(previous, src) end)
         end
         inCall[src] = identifier
-        return pcall(function() exports[RESOURCE]:AddPlayerToCall(identifier, src) end)
+        return pcall(function() exports[resource]:AddPlayerToCall(identifier, src) end)
     end
 
-    return pcall(function() exports[RESOURCE]:setPlayerCall(src, channel) end)
+    return pcall(function() exports[resource]:setPlayerCall(src, channel) end)
 end
 
 ---Turns a player's speakerphone on or off, where the backend has one.
@@ -64,11 +73,12 @@ end
 ---@param on boolean
 ---@return boolean handled false when the caller must fall back to its own proximity circle
 function voice.setPhoneSpeaker(src, on)
-    if RESOURCE == 'ai-voice' then
-        return pcall(function() exports[RESOURCE]:setPlayerCallSpeaker(src, on == true) end)
+    local resource, provider = voiceBackend()
+    if resource == 'ai-voice' then
+        return pcall(function() exports[resource]:setPlayerCallSpeaker(src, on == true) end)
     end
-    if PROVIDER ~= 'saltychat' or not RESOURCE then return false end
-    return pcall(function() exports[RESOURCE]:SetPhoneSpeaker(src, on == true) end)
+    if provider ~= 'saltychat' or not resource then return false end
+    return pcall(function() exports[resource]:SetPhoneSpeaker(src, on == true) end)
 end
 
 -- A player who disconnects mid-call never reaches the phone's own teardown, which would otherwise

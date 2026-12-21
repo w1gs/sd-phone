@@ -28,7 +28,7 @@ RegisterNUICallback('sd-phone:cases:phone', function(_, cb)
     local res = ask('equipped')
     local frame = pose.frame()
     if res.success ~= true or type(res.data) ~= 'table' then
-        local empty = { palette = rules.data.Palette, styles = {}, patterns = {}, accessories = {}, charms = {}, stickers = {} }
+        local empty = { palette = rules.data.Palette, styles = {}, patterns = {}, accessories = {}, charms = {} }
         cb({ success = true, data = {
             phone = cases.styleOptions(), equipped = false, frame = frame, blocked = cases.blocked(frame), items = false,
             catalog = empty, body = pose.shutBody(), look = pose.look(),

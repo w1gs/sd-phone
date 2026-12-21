@@ -23,6 +23,7 @@ local COLUMNS = {
         shell             = 'shell VARCHAR(16) NULL',
         game_time         = 'game_time TINYINT(1) NULL',
         caller_id         = 'caller_id TINYINT(1) NULL',
+        read_receipts     = 'read_receipts TINYINT(1) NULL',
         streamer_mode     = 'streamer_mode TINYINT(1) NULL',
         streamer_hide     = 'streamer_hide VARCHAR(255) NULL',
         reopen_app        = 'reopen_app TINYINT(1) NULL',

@@ -49,21 +49,6 @@ local REST_MOVES <const> = 10
 ---@type number Metres the corner a charm hangs from may move, or degrees the phone may turn, before a
 ---chain at rest is woken.
 local WAKE_SHIFT <const>, WAKE_TURN <const> = 0.001, 0.5
----@type string This resource's name, for the photo sticker page's address.
-local RES <const> = GetCurrentResourceName()
----@type string The streamed texture dictionary the case models use (sd-phone-props).
-local TXD <const> = 'sd_phone_cases'
----@type integer Pixels along each side of a photo sticker's texture.
-local PHOTO_SIZE <const> = 256
-
----@type table<integer, { url: string|nil, dui: integer, users: integer }> Photo slot -> its page and
----the picture drawn into it. A slot keeps its page and texture once made: a runtime texture
----dictionary cannot be freed, and a fresh browser per phone opened is the cost being avoided.
-local slots = {}
----@type string The page a photo slot shows while no phone wears its picture.
-local BLANK_PAGE <const> = 'about:blank'
----@type table<integer, { url: string|false, at: integer }> Server id -> that player's photo sticker, as last answered.
-local photoCache = {}
 
 ---@type table<integer, { gen: integer, parts: integer[], chain: table? }> Prop entity -> what dresses it.
 local worn = {}
@@ -85,9 +70,8 @@ local fetching = false
 ---@param y number
 ---@param z number
 ---@param tintRow integer? palette row; nil leaves the model untinted
----@param turned number? degrees to turn it about the axis through the phone's back
 ---@return integer? part the created object, nil when the model does not stream or the prop is gone
-local function attach(parent, name, x, y, z, tintRow, turned)
+local function attach(parent, name, x, y, z, tintRow)
     local model = joaat(name)
     if not pcall(lib.requestModel, model, 1000) then return nil end
     if not DoesEntityExist(parent) then
@@ -97,7 +81,7 @@ local function attach(parent, name, x, y, z, tintRow, turned)
     local coords = GetEntityCoords(parent)
     local obj = CreateObject(model, coords.x, coords.y, coords.z, false, true, true)
     SetEntityCollision(obj, false, false)
-    AttachEntityToEntity(obj, parent, 0, x, y, z, 0.0, turned or 0.0, 0.0, false, false, false, false, 2, true)
+    AttachEntityToEntity(obj, parent, 0, x, y, z, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
     if tintRow then SetObjectTextureVariation(obj, tintRow) end
     SetModelAsNoLongerNeeded(model)
     return obj
@@ -106,10 +90,10 @@ end
 ---Lists the fixed parts a design is made of on a phone body, in the order they are created.
 ---@param body string 'plain', 'shut' or 'open'
 ---@param design CaseDesign a design that came out of rules.clean
----@return { [1]: string, [2]: number, [3]: number, [4]: number, [5]: integer?, [6]: number? }[] parts model, x, y, z, tint row, degrees turned
+---@return { [1]: string, [2]: number, [3]: number, [4]: number, [5]: integer? }[] parts model, x, y, z, tint row
 local function partsOf(body, design)
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
-    local back = b.backY + style.back
+    local b, caseStyle = DATA.Bodies[body], DATA.Styles[design.style]
+    local back = b.backY + caseStyle.back
     local parts = { { ('sd_case_%s_%s'):format(design.style, body), 0.0, 0.0, 0.0, design.color } }
     if design.pattern then
         parts[#parts + 1] = { ('sd_case_pat_%s_%s'):format(design.pattern, b.patternBase), b.patternDx, back + DATA.PatternLift, 0.0, design.patternColor }
@@ -117,120 +101,7 @@ local function partsOf(body, design)
     if design.accessory then
         parts[#parts + 1] = { 'sd_case_acc_' .. design.accessory, b.midX, back, DATA.AccessoryZ, design.accessoryColor }
     end
-    for index, entry in ipairs(design.stickers or {}) do
-        if entry.id ~= rules.PHOTO then
-            local x, z, turned, lift = rules.stickerPlace(entry, index)
-            parts[#parts + 1] = { 'sd_case_stk_' .. entry.id .. rules.stickerSuffix(entry), b.midX + x, back + lift, z, nil, turned }
-        end
-    end
     return parts
-end
-
----Percent-encodes a string for use as one query value.
----@param text string
----@return string
-local function encode(text)
-    return (text:gsub('[^%w%-%._~]', function(c) return ('%%%02X'):format(c:byte()) end))
-end
-
----The page that draws a picture into a photo slot.
----@param url string an https picture address
----@return string
-local function stickerPage(url)
-    return ('nui://%s/web/dui/sticker.html?src=%s'):format(RES, encode(url))
-end
-
----Claims a photo slot for a picture: the slot already showing it, or a free one whose off-screen page
----is pointed at the picture and whose image replaces that slot's sticker texture. A free slot that
----already has a page is taken before one that would need a new browser, and each slot's page and
----runtime texture are made once, the first time it is used.
----@param url string an https picture address
----@return integer? slot nil when every slot shows some other picture
-local function acquire(url)
-    local reuse, fresh
-    for i = 1, DATA.PhotoSlots do
-        local slot = slots[i]
-        if slot and slot.url == url and slot.users > 0 then
-            slot.users = slot.users + 1
-            return i
-        end
-        if slot and slot.users <= 0 then
-            reuse = reuse or i
-        elseif not slot then
-            fresh = fresh or i
-        end
-    end
-    local index = reuse or fresh
-    if not index then return nil end
-
-    local slot = slots[index]
-    if slot then
-        slot.url, slot.users = url, 1
-        SetDuiUrl(slot.dui, stickerPage(url))
-    else
-        slot = { url = url, dui = CreateDui(stickerPage(url), PHOTO_SIZE, PHOTO_SIZE), users = 1 }
-        slots[index] = slot
-        local started = GetGameTimer()
-        while not IsDuiAvailable(slot.dui) and GetGameTimer() - started < 5000 do Wait(50) end
-        CreateRuntimeTextureFromDuiHandle(CreateRuntimeTxd(('sd_case_photo_rt_%d'):format(index)), 'photo', GetDuiHandle(slot.dui))
-    end
-    RequestStreamedTextureDict(TXD, false)
-    local started = GetGameTimer()
-    while not HasStreamedTextureDictLoaded(TXD) and GetGameTimer() - started < 3000 do Wait(50) end
-    AddReplaceTexture(TXD, ('sd_case_photo_%d'):format(index), ('sd_case_photo_rt_%d'):format(index), 'photo')
-    return index
-end
-
----Gives a photo slot back; the last user leaving frees it for another picture. The slot keeps its page,
----blanked so it stops holding the picture, for the next picture to reuse.
----@param index integer
-local function release(index)
-    local slot = slots[index]
-    if not slot or slot.users <= 0 then return end
-    slot.users = slot.users - 1
-    if slot.users > 0 then return end
-    slot.url = nil
-    RemoveReplaceTexture(TXD, ('sd_case_photo_%d'):format(index))
-    SetDuiUrl(slot.dui, BLANK_PAGE)
-end
-
----The picture on another player's photo sticker, as the server holds it. Asked at most once a
----minute per player: a watcher never takes the address from the wearer's own client.
----@param owner integer server id of the wearer
----@return string? url
-local function photoOf(owner)
-    local known = photoCache[owner]
-    if known and GetGameTimer() - known.at < STALE_MS then return known.url or nil end
-    local res = lib.callback.await('sd-phone:server:cases:photo', false, { target = owner })
-    local url = type(res) == 'table' and res.success == true and type(res.data) == 'table' and res.data.url or false
-    photoCache[owner] = { url = type(url) == 'string' and url or false, at = GetGameTimer() }
-    return photoCache[owner].url or nil
-end
-
----Sticks a design's photo sticker on the prop, in a slot showing its picture.
----@param parent integer the phone prop
----@param body string 'plain', 'shut' or 'open'
----@param design CaseDesign a design that came out of rules.clean, with a photo sticker
----@param entry table the prop's entry in `worn`
-local function stickPhoto(parent, body, design, entry)
-    local url = design.owner and photoOf(design.owner) or (type(design.photo) == 'string' and design.photo or nil)
-    if not url or worn[parent] ~= entry then return end
-    local slot = acquire(url)
-    if not slot then return end
-    if worn[parent] ~= entry then
-        release(slot)
-        return
-    end
-    entry.photoSlot = slot
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
-    local photo, index = rules.photoSticker(design)
-    local x, z, turned, lift = rules.stickerPlace(photo, index)
-    local obj = attach(parent, ('sd_case_stk_photo_%d%s'):format(slot, rules.stickerSuffix(photo)), b.midX + x, b.backY + style.back + lift, z, nil, turned)
-    if worn[parent] ~= entry then
-        if obj then DeleteObject(obj) end
-        return
-    end
-    if obj then entry.parts[#entry.parts + 1] = obj end
 end
 
 ---Hangs a design's charm from the prop's corner: one object per segment, handed to the swing loop.
@@ -239,8 +110,8 @@ end
 ---@param design CaseDesign a design that came out of rules.clean, with a charm
 ---@param entry table the prop's entry in `worn`
 local function hang(parent, body, design, entry)
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
-    local pivot = vector3(b.charmX, b.midY, b.bottomZ - style.side)
+    local b, caseStyle = DATA.Bodies[body], DATA.Styles[design.style]
+    local pivot = vector3(b.charmX, b.midY, b.bottomZ - caseStyle.side)
     local segs = {}
     for _, segment in ipairs(DATA.CharmParts[design.charm] or {}) do
         local obj = attach(parent, 'sd_case_charm_' .. segment, pivot.x, pivot.y, pivot.z, design.charmColor)
@@ -282,7 +153,6 @@ function cases.undress(parent)
     for i = 1, #entry.parts do
         if DoesEntityExist(entry.parts[i]) then DeleteObject(entry.parts[i]) end
     end
-    if entry.photoSlot then release(entry.photoSlot) end
     if entry.chain then
         if chains[parent] == entry.chain then chains[parent] = nil end
         for i = 1, #entry.chain.segs do
@@ -318,14 +188,13 @@ function cases.dress(parent, body, design, phoneStyle, look)
         end
         if not design then return end
         for _, p in ipairs(partsOf(body, design)) do
-            local obj = attach(parent, p[1], p[2], p[3], p[4], p[5], p[6])
+            local obj = attach(parent, p[1], p[2], p[3], p[4], p[5])
             if worn[parent] ~= entry then
                 if obj then DeleteObject(obj) end
                 return
             end
             if obj then entry.parts[#entry.parts + 1] = obj end
         end
-        if rules.photoSticker(design) then stickPhoto(parent, body, design, entry) end
         if worn[parent] == entry and design.charm then hang(parent, body, design, entry) end
     end)
 end
@@ -634,12 +503,11 @@ function cases.set(design)
     fetchedAt = GetGameTimer()
 end
 
----What this player's `sdPhone` statebag says about their case: the equipped one, with a photo
----sticker's address left out.
+---The equipped case shared with other players through the sdPhone state bag.
 ---@param frame string the phone's frame colour
 ---@return CaseDesign?
 function cases.broadcast(frame)
-    return rules.public(cases.worn(frame))
+    return cases.worn(frame)
 end
 
 ---The case on this player's phone, for a phone of the given frame colour.
@@ -708,16 +576,6 @@ CreateThread(function()
             if not DoesEntityExist(parent) then cases.undress(parent) end
         end
     end
-end)
-
--- The photo slots' pages live as long as the resource: this is where they go.
-AddEventHandler('onResourceStop', function(res)
-    if res ~= RES then return end
-    for index, slot in pairs(slots) do
-        if slot.users > 0 then RemoveReplaceTexture(TXD, ('sd_case_photo_%d'):format(index)) end
-        DestroyDui(slot.dui)
-    end
-    slots = {}
 end)
 
 return cases

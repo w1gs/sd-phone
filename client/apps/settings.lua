@@ -24,6 +24,7 @@ writeCallback('sd-phone:settings:setFocus',        'sd-phone:server:settings:set
 writeCallback('sd-phone:settings:setRotationLock', 'sd-phone:server:settings:setRotationLock')
 writeCallback('sd-phone:settings:setHour24',    'sd-phone:server:settings:setHour24')
 writeCallback('sd-phone:settings:setCallerId',  'sd-phone:server:settings:setCallerId')
+writeCallback('sd-phone:settings:setReadReceipts', 'sd-phone:server:settings:setReadReceipts')
 writeCallback('sd-phone:settings:setStreamerMode', 'sd-phone:server:settings:setStreamerMode')
 writeCallback('sd-phone:settings:setStreamerHide', 'sd-phone:server:settings:setStreamerHide')
 proxyCallback('sd-phone:settings:resetCooldown', 'sd-phone:server:settings:resetCooldown')

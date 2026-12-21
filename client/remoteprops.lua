@@ -76,8 +76,7 @@ local seq = {}
 ---@type integer Milliseconds between reconcile sweeps.
 local SWEEP_INTERVAL <const> = 1000
 ---@type number Metres from the camera within which a holder gets a welded copy. Every copy is a prop
----plus up to eighteen case, trim, sticker and charm objects, a server question and a browser for a
----photo sticker, none of which is worth anything past where a phone in a hand can be made out.
+---with its case, trims and charm, too small to see past this distance.
 local WELD_RANGE <const> = 50.0
 ---@type number Metres from the camera beyond which a welded copy is dropped. Wider than WELD_RANGE, so
 ---a holder standing on the edge is not welded and dropped on every sweep.
@@ -171,7 +170,6 @@ function remoteprops.set(source, value)
     if not variant then return end
     hingedOf[source] = hinged
 
-    if case then case.owner = source end
     wanted[source] = variant
     caseOf[source] = case
     styleOf[source] = style
@@ -229,7 +227,7 @@ if config.Phone.PropVisibleToOthers then
         return tonumber(bagName:match('player:(%d+)'))
     end
 
-    AddStateBagChangeHandler('sdPhone', nil, function(bagName, _key, value)
+    AddStateBagChangeHandler('sdPhone', nil, function(bagName, _, value)
         local source = bagOwner(bagName)
         if not source or source == cache.serverId then return end
         remoteprops.set(source, value)

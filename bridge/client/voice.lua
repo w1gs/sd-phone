@@ -1,10 +1,12 @@
 ---@type table Detected voice backend (bridge.shared.voice): resource name + API dialect.
 local backend = require 'bridge.shared.voice'
 
----@type string|nil Resource exports are invoked on.
-local RESOURCE = backend.resource
----@type string|nil API dialect: 'pma-voice' or 'saltychat'.
-local PROVIDER = backend.provider
+---Resource name and dialect. Resolved on use: the phone starts before the voice script, so a
+---snapshot taken at require time is nil and mute, volume, and the radio never reach it.
+---@return string|nil resource, string|nil provider
+local function voiceBackend()
+    return backend.resolve()
+end
 
 ---@type number SaltyChat's radio volume ceiling. Its SetRadioVolume clamps to 0.0-1.6 where
 ---pma-voice takes the phone's own 0-100, so the two cannot share a number.
@@ -18,19 +20,25 @@ local voice = {}
 ---native to poll. Mumble backends read the native instead and never touch this.
 local saltyTalking = false
 
-if PROVIDER == 'saltychat' then
-    AddEventHandler('SaltyChat_TalkStateChanged', function(isTalking)
-        saltyTalking = isTalking == true
-    end)
-end
+-- Registered unconditionally. The event only fires when SaltyChat is running, and the provider
+-- is not known yet at file load because that script starts after the phone.
+AddEventHandler('SaltyChat_TalkStateChanged', function(isTalking)
+    saltyTalking = isTalking == true
+end)
 
 ---Detected voice resource name, or nil when none is running. Read-only.
 ---@return string|nil
-function voice.resource() return RESOURCE end
+function voice.resource()
+    local resource = voiceBackend()
+    return resource
+end
 
 ---Detected API dialect ('pma-voice' | 'saltychat'), or nil. Read-only.
 ---@return string|nil
-function voice.provider() return PROVIDER end
+function voice.provider()
+    local _, provider = voiceBackend()
+    return provider
+end
 
 ---What this backend can actually do, for callers that must not offer a control the running voice
 ---script cannot honour.
@@ -41,11 +49,12 @@ function voice.provider() return PROVIDER end
 ---so the call UI drops it instead.
 ---@return { mute: boolean, callVolume: boolean, transmitState: boolean, radio: boolean }
 function voice.capabilities()
+    local _, provider = voiceBackend()
     return {
-        mute          = PROVIDER == 'pma-voice',
-        callVolume    = PROVIDER == 'pma-voice',
-        transmitState = PROVIDER ~= nil,
-        radio         = PROVIDER ~= nil,
+        mute          = provider == 'pma-voice',
+        callVolume    = provider == 'pma-voice',
+        transmitState = provider ~= nil,
+        radio         = provider ~= nil,
     }
 end
 
@@ -56,7 +65,8 @@ end
 ---@param on boolean true to mute
 ---@return boolean handled false when the backend has no way to mute
 function voice.setMuted(on)
-    if PROVIDER ~= 'pma-voice' then return false end
+    local _, provider = voiceBackend()
+    if provider ~= 'pma-voice' then return false end
     if on then
         MumbleSetVoiceTarget(0)
         MumbleSetAudioInputDistance(0.0)
@@ -71,8 +81,9 @@ end
 ---@param volume number 0-100
 ---@return boolean handled
 function voice.setCallVolume(volume)
-    if PROVIDER ~= 'pma-voice' or not RESOURCE then return false end
-    return pcall(function() exports[RESOURCE]:setCallVolume(volume) end)
+    local resource, provider = voiceBackend()
+    if provider ~= 'pma-voice' or not resource then return false end
+    return pcall(function() exports[resource]:setCallVolume(volume) end)
 end
 
 ---Joins or leaves a radio channel. Channel 0 means leave.
@@ -82,33 +93,35 @@ end
 ---@param channel integer 0 to leave
 ---@return boolean handled
 function voice.setRadioChannel(channel)
-    if not RESOURCE then return false end
+    local resource, provider = voiceBackend()
+    if not resource then return false end
     channel = math.floor(tonumber(channel) or 0)
 
-    if PROVIDER == 'saltychat' then
+    if provider == 'saltychat' then
         if channel <= 0 then
-            return pcall(function() exports[RESOURCE]:SetRadioChannel(nil, true) end)
+            return pcall(function() exports[resource]:SetRadioChannel(nil, true) end)
         end
-        return pcall(function() exports[RESOURCE]:SetRadioChannel(tostring(channel), true) end)
+        return pcall(function() exports[resource]:SetRadioChannel(tostring(channel), true) end)
     end
 
-    return pcall(function() exports[RESOURCE]:setRadioChannel(channel) end)
+    return pcall(function() exports[resource]:setRadioChannel(channel) end)
 end
 
 ---Radio loudness on the phone's own 0-100 scale.
 ---@param volume number 0-100
 ---@return boolean handled
 function voice.setRadioVolume(volume)
-    if not RESOURCE then return false end
+    local resource, provider = voiceBackend()
+    if not resource then return false end
     volume = tonumber(volume) or 0
     if volume < 0 then volume = 0 elseif volume > 100 then volume = 100 end
 
-    if PROVIDER == 'saltychat' then
+    if provider == 'saltychat' then
         local level = volume / 100.0 * SALTY_VOLUME_MAX
-        return pcall(function() exports[RESOURCE]:SetRadioVolume(level) end)
+        return pcall(function() exports[resource]:SetRadioVolume(level) end)
     end
 
-    return pcall(function() exports[RESOURCE]:setRadioVolume(volume) end)
+    return pcall(function() exports[resource]:setRadioVolume(volume) end)
 end
 
 ---Subscribes to "am I transmitting on the radio right now", for the on-air indicator.
@@ -118,15 +131,31 @@ end
 ---- passing its receive flags through would light the indicator whenever anyone else spoke.
 ---@param handler fun(active: boolean)
 function voice.onRadioTransmit(handler)
-    if PROVIDER == 'saltychat' then
-        AddEventHandler('SaltyChat_RadioTrafficStateChanged', function(_, primaryTransmit, _, secondaryTransmit)
-            handler(primaryTransmit == true or secondaryTransmit == true)
-        end)
-        return
+    local bound = false
+    local function bind()
+        if bound then return true end
+        local _, provider = voiceBackend()
+        if provider == 'saltychat' then
+            bound = true
+            AddEventHandler('SaltyChat_RadioTrafficStateChanged', function(_, primaryTransmit, _, secondaryTransmit)
+                handler(primaryTransmit == true or secondaryTransmit == true)
+            end)
+            return true
+        end
+        if provider == 'pma-voice' then
+            bound = true
+            AddEventHandler('pma-voice:radioActive', function(active)
+                handler(active == true)
+            end)
+            return true
+        end
+        return false
     end
 
-    AddEventHandler('pma-voice:radioActive', function(active)
-        handler(active == true)
+    -- The Radio app subscribes while the phone is starting, which is before the voice script.
+    if bind() then return end
+    AddEventHandler('onClientResourceStart', function()
+        bind()
     end)
 end
 
@@ -134,7 +163,8 @@ end
 ---the backend cannot say, so a recording never silently captures nothing.
 ---@return boolean transmitting
 function voice.isTransmitting()
-    if PROVIDER == 'saltychat' then return saltyTalking end
+    local _, provider = voiceBackend()
+    if provider == 'saltychat' then return saltyTalking end
 
     local ok, talking = pcall(MumbleIsPlayerTalking, cache.playerId)
     if not ok then return true end

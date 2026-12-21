@@ -20,6 +20,8 @@ local MAIL_DOMAIN = config.Mail.Domain
 local actions     = {}
 
 local util = require 'server.util'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 local ok, fail, digits, trim = util.ok, util.fail, util.digits, util.trim
 
 
@@ -345,8 +347,8 @@ function actions.logout(source, payload)
     if not current then return ok({ switchedTo = nil }) end
     store.clearAccountSession(app, cid, current.id)
 
-    local next_ = store.getSessionAccount(app, cid)
-    return ok({ switchedTo = next_ and next_.username or nil, me = next_ and publicAccount(next_) or nil })
+    local nextAccount = store.getSessionAccount(app, cid)
+    return ok({ switchedTo = nextAccount and nextAccount.username or nil, me = nextAccount and publicAccount(nextAccount) or nil })
 end
 
 ---Signs `cid` out of every account in one app, or out of every account app at once when `app` is
@@ -624,7 +626,7 @@ function actions.requestReset(source, payload)
     local acc, channel = resolveRecovery(app, identity)
     if not acc then return ok({}) end
 
-    local code = ('%06d'):format(math.random(0, 999999))
+    local code = ('%06d'):format(crypto.randomInt(0, 999999))
     local sent
     if channel == 'email' then
         sent = delivery.sendCodeEmail(acc.email, app, code)
@@ -677,10 +679,10 @@ end
 ---the code on success, and syncing the vault copies. Mail's own credential column is cleared
 ---rather than rewritten: the engine account holds the password, and that column only ever held
 ---the old in-file digest, which is cheap to crack.
----@param source number player server id
+---@param _ number player server id
 ---@param payload { app: string, identity: string, code: string, password: string }|nil
 ---@return table envelope
-function actions.confirmReset(source, payload)
+function actions.confirmReset(_, payload)
     payload = payload or {}
     local app = payload.app
     if not ALL_APPS[app] then return fail('accounts.unknownApp', 'Unknown app') end

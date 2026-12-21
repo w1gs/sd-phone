@@ -17,7 +17,6 @@ lib.callback.register('sd-phone:server:cases:fit',      function(src, payload) r
 lib.callback.register('sd-phone:server:cases:collect',  function(src)          return actions.collect(src)         end)
 lib.callback.register('sd-phone:server:cases:equip',    function(src, payload) return actions.equip(src, payload)  end)
 lib.callback.register('sd-phone:server:cases:remove',   function(src, payload) return actions.remove(src, payload) end)
-lib.callback.register('sd-phone:server:cases:photo',    function(src, payload) return actions.photo(src, payload)  end)
 
 -- Using the case item puts it on the phone. Backends with no registration path raise, which would
 -- take the module down with them, so the registration is contained.

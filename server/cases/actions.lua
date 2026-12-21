@@ -16,8 +16,6 @@ local notify = require 'bridge.server.notify'
 local rules = require 'shared.cases'
 ---@type table Cases persistence (server.cases.store).
 local store = require 'server.cases.store'
----@type table Media guard (server.media.guard): proves a picture is in the caller's own gallery.
-local guard = require 'server.media.guard'
 ---@type fun(entry: table): boolean Whether a phone item is a foldable (shared.phonefold).
 local folds = require('shared.phonefold').entry
 ---@type fun(entry: table): string The design a phone item is (shared.phonefold).
@@ -62,7 +60,7 @@ local function priceOf(entry, name)
     return math.max(0, math.floor(tonumber(value) or 0))
 end
 
----What a design costs: its style plus every extra it carries, each sticker counted.
+---What a design costs: its style plus every extra it carries.
 ---@param design CaseDesign a design that came out of rules.clean
 ---@return integer price
 local function priceOfDesign(design)
@@ -70,13 +68,6 @@ local function priceOfDesign(design)
     if design.pattern then total = total + priceOf(PRICES.Pattern, design.pattern) end
     if design.accessory then total = total + priceOf(PRICES.Accessory, design.accessory) end
     if design.charm then total = total + priceOf(PRICES.Charm, design.charm) end
-    for _, entry in ipairs(design.stickers or {}) do
-        if entry.id == rules.PHOTO then
-            total = total + priceOf(PRICES.Photo, rules.PHOTO)
-        else
-            total = total + priceOf(PRICES.Sticker, entry.id)
-        end
-    end
     return total
 end
 
@@ -87,18 +78,6 @@ end
 local function priced(names, entry)
     local out = {}
     for i = 1, #names do out[i] = { id = names[i], price = priceOf(entry, names[i]) } end
-    return out
-end
-
----Prices the stickers for the catalogue, each tagged with the group the store lists it under.
----@return { id: string, price: integer, group: string }[]
-local function pricedStickers()
-    local out = {}
-    for _, group in ipairs({ 'icons', 'brands' }) do
-        for _, id in ipairs(rules.data.StickerGroups[group]) do
-            out[#out + 1] = { id = id, price = priceOf(PRICES.Sticker, id), group = group }
-        end
-    end
     return out
 end
 
@@ -118,8 +97,6 @@ local function buildCatalog()
         patterns    = priced(data.Patterns, PRICES.Pattern),
         accessories = priced(data.Accessories, PRICES.Accessory),
         charms      = priced(data.Charms, PRICES.Charm),
-        stickers    = pricedStickers(),
-        photoPrice  = priceOf(PRICES.Photo, rules.PHOTO),
     }
 end
 
@@ -434,10 +411,6 @@ function actions.buy(src, payload)
     if not atStore(src) then return util.fail('cases.notAtStore', 'You need to be at a case store') end
     local design = rules.clean(type(payload) == 'table' and payload.design or nil)
     if not design then return util.fail('cases.invalidDesign', 'That case cannot be made') end
-    if rules.photoSticker(design) then
-        design.photo = guard.photo(cid, design.photo)
-        if not design.photo then return util.fail('cases.photoNotInGallery', 'Pick a photo from your own gallery') end
-    end
     local wear = type(payload) == 'table' and payload.wear == true
 
     return exclusive(cid, function()
@@ -681,22 +654,6 @@ function actions.collect(src)
         if given == 0 and owned[1] then return util.fail('cases.noRoom', 'You have no room to carry that') end
         return util.ok({ owned = owned, given = given })
     end)
-end
-
----The picture on a player's photo sticker, for the clients that draw their phone. It was checked
----against the buyer's gallery when the case was made, so it is safe to hand to a watcher.
----@param src number player server id
----@param payload any { target }: the wearer's server id
----@return table envelope { url }
-function actions.photo(src, payload)
-    local target = type(payload) == 'table' and math.tointeger(tonumber(payload.target)) or nil
-    if not target or not ENABLED then return util.ok({ url = false }) end
-    local cid = player.getIdentifier(target)
-    if not cid then return util.ok({ url = false }) end
-    local equipped
-    if ITEMS then equipped = caseOn(phoneInUse(target)) else equipped = load(cid) end
-    local url = rules.photoSticker(equipped) and type(equipped.photo) == 'string' and equipped.photo
-    return util.ok({ url = url or false })
 end
 
 ---Without items: puts on one of the character's own designs at a store, or takes the case off.

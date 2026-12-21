@@ -436,6 +436,17 @@ lib.callback.register('sd-phone:server:settings:setCallerId', function(source, p
     return { success = true }
 end)
 
+---Persists whether the caller sends read receipts. Enforced server-side when a thread is
+---marked read, so a patched client cannot stamp a receipt the player chose to withhold.
+lib.callback.register('sd-phone:server:settings:setReadReceipts', function(source, payload)
+    local cid = player.getIdentifier(source)
+    if not cid then return { success = false, messageKey = 'settings.playerNotFound', message = 'Player not found' } end
+    if not writeAllowed(cid, 'readReceipts') then return BUSY end
+    payload = type(payload) == 'table' and payload or {}
+    store.setReadReceipts(cid, payload.on == true)
+    return { success = true }
+end)
+
 ---Persists the caller's Streamer Mode preference, coerced to a strict boolean.
 lib.callback.register('sd-phone:server:settings:setStreamerMode', function(source, payload)
     local cid = player.getIdentifier(source)

@@ -44,13 +44,27 @@ local function detect()
     return nil, nil
 end
 
-local RESOURCE, PROVIDER = detect()
+---@type string|nil Resource name exports are invoked on, once one is actually started.
+local RESOURCE
+---@type string|nil API dialect cached alongside RESOURCE.
+local PROVIDER
 
----@type table Module table; the table returned at end of file. Resolved once at require time,
----because a server does not swap voice scripts while running.
+---The voice script starts after the phone (`[ui]` before `[voice]`), so a check at require time
+---sees nothing. Caching that miss leaves every call off the voice channel. Look again until a
+---supported script is started, then keep that answer: a server does not swap voice scripts live.
+---@return string|nil resource, string|nil provider
+local function resolve()
+    if RESOURCE then return RESOURCE, PROVIDER end
+    local resource, provider = detect()
+    if resource and GetResourceState(resource) == 'started' then
+        RESOURCE, PROVIDER = resource, provider
+    end
+    return resource, provider
+end
+
+---@type table Module table; the table returned at end of file.
 return {
-    ---@type string|nil Resource name exports are invoked on, nil when no supported script runs.
-    resource = RESOURCE,
-    ---@type string|nil API dialect: 'pma-voice' or 'saltychat', nil when none was found.
-    provider = PROVIDER,
+    ---Resolves the running voice resource. Nil until one of Resources is started.
+    ---@return string|nil resource, string|nil provider
+    resolve = resolve,
 }

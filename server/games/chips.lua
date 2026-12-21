@@ -128,10 +128,21 @@ function chips.buy(src, amount, game)
     local cid = cidOf(src); if not cid then return nil, 'Player not found' end
     amount = clampTx(amount)
     if amount <= 0 then return nil, 'Enter a valid amount' end
-    if not bankBridge.removeMoney(src, amount, 'casino-chips') then
+    if GetResourceState('vrp_economy') ~= 'started' then return nil, 'Chip purchases unavailable' end
+    if chips.get(cid) + amount > CHIP_CEILING then return nil, 'Chip wallet full' end
+    local reservation = exports.vrp_economy:ReservePhoneChips(src, amount)
+    if not reservation then return nil, 'Casino purchases are limited to $5,000 per rolling day' end
+    if cidOf(src) ~= cid or not bankBridge.removeMoney(src, amount, 'casino-chips') then
+        exports.vrp_economy:ReleasePhoneChips(reservation)
         return nil, 'Not enough money in the bank'
     end
-    local bal = chips.add(cid, amount)
+    local added, bal = pcall(chips.add, cid, amount)
+    if not added then
+        if cidOf(src) == cid and bankBridge.addMoney(src, amount, 'casino-chips refund') then
+            exports.vrp_economy:ReleasePhoneChips(reservation)
+        end
+        return nil, 'Could not buy chips'
+    end
     banking.addExternal(cid, { label = 'Chip purchase', amount = -amount, category = categoryOf(game) })
     return { chips = bal, bank = money.get(src, 'bank') or 0 }
 end

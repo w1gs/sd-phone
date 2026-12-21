@@ -359,6 +359,7 @@ end
 local function previewFor(kind, body, meta)
     if kind == 'image'      then return '📷 Photo' end
     if kind == 'gif'        then return 'GIF' end
+    ---@cast meta table
     if kind == 'money'      then return ((meta.requested and '💵 Requested $%d' or '💵 $%d')):format(meta.amount or 0) end
     if kind == 'voice'      then return '🎤 Voice message' end
     if kind == 'location'   then return '📍 ' .. (body ~= '' and body or 'Location') end
@@ -1140,6 +1141,7 @@ end
 ---@param conversation string the reader's thread key, i.e. the peer's number on a 1:1
 local function pushSeen(cid, conversation)
     if lib.string.startsWith(conversation, 'g-') then return end
+    if not settings.getReadReceipts(cid) then return end
 
     local peerCid = settings.getCitizenByNumber(digits(conversation))
     if not peerCid or peerCid == cid then return end
